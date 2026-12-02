@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { ShieldCheck, UserRoundCheck } from "lucide-react"
-import Navbar from "@/components/navbar"
-import SignUpForm from "@/components/sign-up-form"
+import Navbar from "@/components/layout/navbar"
+import SignUpForm from "@/components/auth/sign-up-form"
 
 export const metadata: Metadata = {
   title: "Create Account | RAILWAY",

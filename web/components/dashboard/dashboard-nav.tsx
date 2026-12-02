@@ -8,11 +8,18 @@ import {
   TrainFront,
   Users,
 } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
+import { authClient } from "@/lib/auth-client"
+import { rolesAllowedFor } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 
 /**
- * Admin/staff navigation (SCR-013–SCR-017, USE_CASES.md).
- * Individual pages are built one by one later — the links exist now.
+ * Staff navigation (SCR-013–SCR-017, USE_CASES.md).
+ *
+ * Links are filtered by the session's persisted role using the shared policy
+ * in `lib/roles.ts` — the same map the server page guards use, so hiding a
+ * link and blocking its route can never disagree. The server guard is the
+ * real protection; this only keeps unauthorized entries out of the menu.
  */
 const links = [
   { href: "/dashboard", label: "Overview", exact: true, icon: LayoutDashboard },
@@ -23,10 +30,30 @@ const links = [
 
 export default function DashboardNav() {
   const pathname = usePathname()
+  const { data: session, isPending } = authClient.useSession()
+  const role = session?.user?.role
+
+  const visibleLinks = links.filter((link) =>
+    rolesAllowedFor(link.href)?.includes(role as never)
+  )
+
+  if (isPending) {
+    return (
+      <div className="flex flex-col gap-2" aria-hidden>
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+      </div>
+    )
+  }
+
+  if (visibleLinks.length === 0) {
+    return null
+  }
 
   return (
     <nav aria-label="Dashboard" className="flex flex-col gap-1">
-      {links.map((link) => {
+      {visibleLinks.map((link) => {
         const isActive = link.exact
           ? pathname === link.href
           : pathname === link.href || pathname.startsWith(`${link.href}/`)

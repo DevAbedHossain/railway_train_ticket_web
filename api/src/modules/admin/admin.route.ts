@@ -1,16 +1,19 @@
 import { Router } from "express";
+import { requireRole } from "../identity/auth.guard.ts";
 import adminController from "./admin.controller.ts";
 
 /**
  * Admin user and role management (API_DESIGN.md section 6.4, x-module admin).
  *
- * TODO(authorization): PERM-009 / UC-014 require an ADMIN session on these
- * endpoints. Enforcement is deferred by instruction until the dashboard step;
- * no session check runs yet.
+ * PERM-009: only an ADMIN may list users or change roles (UC-013, AC-UC-013-03).
+ * The guard reads the session cookie server-side; the persisted role is the
+ * only authority (UC-014).
  */
 const adminRouter = Router();
 
-adminRouter.get("/users", adminController.getUsers);
-adminRouter.patch("/users/:userId/role", adminController.changeUserRole);
+const adminOnly = requireRole("ADMIN");
+
+adminRouter.get("/users", adminOnly, adminController.getUsers);
+adminRouter.patch("/users/:userId/role", adminOnly, adminController.changeUserRole);
 
 export default adminRouter;

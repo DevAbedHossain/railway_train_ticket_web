@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { LogIn, ShieldCheck } from "lucide-react"
-import Navbar from "@/components/navbar"
-import SignInForm from "@/components/sign-in-form"
+import Navbar from "@/components/layout/navbar"
+import SignInForm from "@/components/auth/sign-in-form"
 
 export const metadata: Metadata = {
   title: "Sign In | RAILWAY",

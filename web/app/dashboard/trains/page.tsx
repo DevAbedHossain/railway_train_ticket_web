@@ -1,13 +1,17 @@
 import type { Metadata } from "next"
 import { Construction } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { requireDashboardRoute } from "@/lib/dashboard-access"
 
 export const metadata: Metadata = {
   title: "Trains | RAILWAY Dashboard",
 }
 
 /** SCR-014/SCR-015 placeholder — implemented in its own step later. */
-export default function DashboardTrainsPage() {
+export default async function DashboardTrainsPage() {
+  // PERM-007: OPERATOR or ADMIN only (AC-UC-011-04 denies a Passenger).
+  await requireDashboardRoute("/dashboard/trains")
+
   return (
     <div className="flex flex-col gap-6">
       <header>

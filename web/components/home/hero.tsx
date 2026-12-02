@@ -1,6 +1,6 @@
 import { CalendarCheck, ReceiptText, ShieldCheck } from "lucide-react"
-import TrainSearchForm from "@/components/train-search-form"
-import TrainVisual from "@/components/train-visual"
+import TrainSearchForm from "@/components/home/train-search-form"
+import TrainVisual from "@/components/home/train-visual"
 
 const trustItems = [
   { icon: ShieldCheck, label: "Secure Booking" },

@@ -45,6 +45,22 @@ function initialsOf(name: string) {
   return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase()
 }
 
+/** Maps the API's approved auth/validation failures to user-facing text. */
+function statusErrorMessage(status: number, fallback: string): string {
+  switch (status) {
+    case 401:
+      return "Your session has expired. Sign in again."
+    case 403:
+      return "Your role does not allow this. Only an Admin can manage users."
+    case 404:
+      return "That user no longer exists."
+    case 400:
+      return "The request was rejected. Reload the page and try again."
+    default:
+      return fallback
+  }
+}
+
 function UserRow({
   user,
   onRoleChange,
@@ -65,9 +81,12 @@ function UserRow({
     try {
       await onRoleChange(user.id, selected)
       setMessage({ kind: "saved", text: `Role updated to ${roleLabelOf(selected)}.` })
-    } catch {
+    } catch (error) {
       setSelected(user.role)
-      setMessage({ kind: "error", text: "Could not update the role. Try again." })
+      setMessage({
+        kind: "error",
+        text: error instanceof Error ? error.message : "Could not update the role. Try again.",
+      })
     } finally {
       setSaving(false)
     }
@@ -151,8 +170,9 @@ function UserRow({
  * UC-013 — select an existing user and change their role among the three
  * approved values.
  *
- * TODO(authorization): this screen is intentionally not admin-restricted yet
- * (instructed), and the API endpoints carry no session check yet either.
+ * The page is guarded server-side (`app/dashboard/users/page.tsx`, ADMIN only)
+ * and the API enforces PERM-009 again (401/403); this component only renders
+ * the allowed operation for the signed-in Admin.
  */
 export default function UserRoleManager() {
   const [users, setUsers] = useState<AdminUser[]>([])
@@ -172,7 +192,7 @@ export default function UserRoleManager() {
       const payload = await response.json().catch(() => null)
 
       if (!response.ok || !Array.isArray(payload?.data)) {
-        setLoadError("Could not load users right now.")
+        setLoadError(statusErrorMessage(response.status, "Could not load users right now."))
         return
       }
 
@@ -198,7 +218,7 @@ export default function UserRoleManager() {
       .then(({ response, payload }) => {
         if (!active) return
         if (!response.ok || !Array.isArray(payload?.data)) {
-          setLoadError("Could not load users right now.")
+          setLoadError(statusErrorMessage(response.status, "Could not load users right now."))
           return
         }
         setUsers(payload.data)
@@ -230,7 +250,7 @@ export default function UserRoleManager() {
     })
 
     if (!response.ok) {
-      throw new Error("role update failed")
+      throw new Error(statusErrorMessage(response.status, "Could not update the role. Try again."))
     }
 
     const updated: AdminUser = await response.json()

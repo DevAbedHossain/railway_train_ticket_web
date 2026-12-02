@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { ShieldCheck } from "lucide-react"
-import Navbar from "@/components/navbar"
-import DashboardNav from "@/components/dashboard-nav"
+import Navbar from "@/components/layout/navbar"
+import DashboardNav from "@/components/dashboard/dashboard-nav"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 
