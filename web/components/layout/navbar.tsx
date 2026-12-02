@@ -13,7 +13,6 @@ import { cn } from "@/lib/utils"
 const navLinks = [
   { href: "/", label: "Home" },
   { href: "/find-trains", label: "Find Trains" },
-  { href: "/my-bookings", label: "My Bookings" },
 ] as const
 
 /** Role label shown to the user (server-persisted value only, never chosen here). */

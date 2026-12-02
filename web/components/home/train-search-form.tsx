@@ -33,6 +33,20 @@ export type TrainSearchParams = {
 
 type TrainSearchFormProps = {
   onSearch?: (params: TrainSearchParams) => void
+  /** Prefill (e.g. from the /find-trains query string); invalid values are ignored. */
+  initial?: Partial<TrainSearchParams>
+}
+
+const MAX_PASSENGERS = 8
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
+function validPassengers(value: string | undefined): string | null {
+  const count = Number(value)
+  return Number.isInteger(count) && count >= 1 && count <= MAX_PASSENGERS ? String(count) : null
+}
+
+function nonEmpty(value: string | undefined): string | null {
+  return value && value.trim() !== "" ? value.trim() : null
 }
 
 const panelShadow =
@@ -99,12 +113,14 @@ function Field({
 const inputClasses =
   "w-full min-w-0 bg-transparent text-sm font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground"
 
-export default function TrainSearchForm({ onSearch }: TrainSearchFormProps) {
+export default function TrainSearchForm({ onSearch, initial }: TrainSearchFormProps) {
   const router = useRouter()
-  const [from, setFrom] = useState("Dhaka")
-  const [to, setTo] = useState("Chattogram")
-  const [pickedDate, setPickedDate] = useState<string | null>(null)
-  const [passengers, setPassengers] = useState("1")
+  const [from, setFrom] = useState(nonEmpty(initial?.from) ?? "Dhaka")
+  const [to, setTo] = useState(nonEmpty(initial?.to) ?? "Chattogram")
+  const [pickedDate, setPickedDate] = useState<string | null>(
+    initial?.date && DATE_PATTERN.test(initial.date) ? initial.date : null
+  )
+  const [passengers, setPassengers] = useState(validPassengers(initial?.passengers) ?? "1")
   const [announcement, setAnnouncement] = useState("")
 
   const today = useLocalToday()
@@ -221,7 +237,7 @@ export default function TrainSearchForm({ onSearch }: TrainSearchFormProps) {
               onChange={(event) => setPassengers(event.target.value)}
               className={cn(inputClasses, "cursor-pointer appearance-none pr-6")}
             >
-              {Array.from({ length: 8 }, (_, index) => index + 1).map((count) => (
+              {Array.from({ length: MAX_PASSENGERS }, (_, index) => index + 1).map((count) => (
                 <option key={count} value={String(count)}>
                   {count} {count === 1 ? "passenger" : "passengers"}
                 </option>
