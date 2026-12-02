@@ -21,6 +21,8 @@ export type DashboardTrain = {
   fare: { amountMinor: number; currency?: string }
   capacity?: number
   confirmedCount?: number
+  /** Present on the TrainDetail projection (`GET /trains/{id}`). */
+  remainingSeats?: number
   createdBy?: string
   createdByName?: string
   createdByEmail?: string
@@ -32,6 +34,12 @@ export type DashboardTrain = {
 export function trainIdOf(train: DashboardTrain): string | null {
   const id = train.id ?? train._id
   return typeof id === "string" && id !== "" ? id : null
+}
+
+/** Advisory remaining seats from either API shape. */
+export function remainingSeatsOf(train: DashboardTrain): number {
+  if (typeof train.remainingSeats === "number") return Math.max(0, train.remainingSeats)
+  return Math.max(0, (train.capacity ?? 100) - (train.confirmedCount ?? 0))
 }
 
 export function fareOf(train: DashboardTrain): string {

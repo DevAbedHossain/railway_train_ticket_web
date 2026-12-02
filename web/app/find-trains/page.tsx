@@ -3,16 +3,11 @@ import Navbar from "@/components/layout/navbar"
 import TrainSearchForm from "@/components/home/train-search-form"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import TrainResultCard, { type TrainResult } from "@/components/search/train-result-card"
+import { parseSearchQuery, trainDetailsHref, type RawSearchParams } from "@/lib/search-query"
 import { fetchTrains, trainIdOf } from "@/lib/trains"
 
 export const metadata: Metadata = {
   title: "Find Trains | RAILWAY",
-}
-
-type SearchParams = Record<string, string | string[] | undefined>
-
-function first(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value
 }
 
 /**
@@ -21,26 +16,26 @@ function first(value: string | string[] | undefined): string | undefined {
  * Shows the same search box as the home page, prefilled from the query string
  * (`origin`, `destination`, `departureDate`, `passengers`). Submitting it
  * updates the URL and reloads the trains for that origin → destination.
- * Results show the count plus one card per train; "Select" opens SCR-003.
+ * Results show the count plus one card per train; "Select" opens SCR-003
+ * carrying the whole search, so the details page can link back to it.
  */
 export default async function FindTrainsPage({
   searchParams,
 }: {
-  searchParams: Promise<SearchParams>
+  searchParams: Promise<RawSearchParams>
 }) {
-  const params = await searchParams
+  const query = parseSearchQuery(await searchParams)
+  const { origin, destination, passengers } = query
   const initial = {
-    from: first(params.origin),
-    to: first(params.destination),
-    date: first(params.departureDate),
-    passengers: first(params.passengers),
+    from: origin,
+    to: destination,
+    date: query.departureDate,
+    passengers: String(passengers),
   }
 
   // Load the trains on the searched route (no route → whole catalog).
   // departureDate/passengers are not applied yet (no service date, DAMB-001).
   // null = API unreachable, distinct from zero matches.
-  const origin = initial.from?.trim() || undefined
-  const destination = initial.to?.trim() || undefined
   const trains = await fetchTrains({ origin, destination })
 
   // Public projection only — staff fields (creator, raw counters) never render.
@@ -65,19 +60,6 @@ export default async function FindTrainsPage({
             },
           ]
         })
-
-  const passengerCount = Number(initial.passengers)
-  const passengers =
-    Number.isInteger(passengerCount) && passengerCount >= 1 && passengerCount <= 8
-      ? passengerCount
-      : 1
-
-  // Carry the date and passenger count into SCR-003 for the booking step.
-  function selectHrefFor(trainId: string): string {
-    const query = new URLSearchParams({ passengers: String(passengers) })
-    if (initial.date) query.set("departureDate", initial.date)
-    return `/trains/${trainId}?${query.toString()}`
-  }
 
   return (
     <>
@@ -119,7 +101,7 @@ export default async function FindTrainsPage({
                     <TrainResultCard
                       train={train}
                       passengers={passengers}
-                      selectHref={selectHrefFor(train.id)}
+                      selectHref={trainDetailsHref(train.id, query)}
                     />
                   </li>
                 ))}

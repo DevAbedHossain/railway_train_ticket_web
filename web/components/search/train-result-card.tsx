@@ -3,6 +3,7 @@ import { ArrowRight, Clock, TrainFront } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { arrivesNextDay, durationOf, formatBdt } from "@/lib/train-format"
 import { cn } from "@/lib/utils"
 
 /**
@@ -25,29 +26,6 @@ export type TrainResult = {
   remainingSeats: number
 }
 
-function toMinutes(time: string): number | null {
-  const match = /^(\d{2}):(\d{2})$/.exec(time)
-  return match ? Number(match[1]) * 60 + Number(match[2]) : null
-}
-
-/** "5h 30m"; arrival earlier than departure means it arrives the next day. */
-function durationOf(departure: string, arrival: string): string | null {
-  const start = toMinutes(departure)
-  const end = toMinutes(arrival)
-  if (start === null || end === null) return null
-  const total = (end - start + 24 * 60) % (24 * 60)
-  const hours = Math.floor(total / 60)
-  const minutes = total % 60
-  return hours > 0 ? `${hours}h${minutes > 0 ? ` ${minutes}m` : ""}` : `${minutes}m`
-}
-
-function formatBdt(amountMinor: number): string {
-  return `${(amountMinor / 100).toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })} BDT`
-}
-
 export default function TrainResultCard({
   train,
   passengers,
@@ -58,8 +36,7 @@ export default function TrainResultCard({
   selectHref: string
 }) {
   const duration = durationOf(train.departureTime, train.arrivalTime)
-  const overnight =
-    (toMinutes(train.arrivalTime) ?? 0) < (toMinutes(train.departureTime) ?? 0)
+  const overnight = arrivesNextDay(train.departureTime, train.arrivalTime)
   const soldOut = train.remainingSeats <= 0
   const fewerThanRequested = !soldOut && train.remainingSeats < passengers
 
