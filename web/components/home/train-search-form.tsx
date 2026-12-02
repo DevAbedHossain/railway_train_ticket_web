@@ -1,6 +1,7 @@
 "use client"
 
 import { useSyncExternalStore, useState, type FormEvent, type ReactNode } from "react"
+import { useRouter } from "next/navigation"
 import { ArrowLeftRight, ChevronDown, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -99,6 +100,7 @@ const inputClasses =
   "w-full min-w-0 bg-transparent text-sm font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground"
 
 export default function TrainSearchForm({ onSearch }: TrainSearchFormProps) {
+  const router = useRouter()
   const [from, setFrom] = useState("Dhaka")
   const [to, setTo] = useState("Chattogram")
   const [pickedDate, setPickedDate] = useState<string | null>(null)
@@ -116,7 +118,21 @@ export default function TrainSearchForm({ onSearch }: TrainSearchFormProps) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    onSearch?.({ from, to, date, passengers })
+    const params = { from, to, date, passengers }
+    if (onSearch) {
+      onSearch(params)
+      return
+    }
+
+    // Default: open the detailed search page with the criteria in the URL
+    // (param names follow GET /api/v1/trains: origin, destination, departureDate).
+    const query = new URLSearchParams({
+      origin: from,
+      destination: to,
+      departureDate: date,
+      passengers,
+    })
+    router.push(`/find-trains?${query.toString()}`)
   }
 
   return (

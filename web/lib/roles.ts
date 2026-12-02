@@ -37,13 +37,24 @@ export const dashboardRouteRoles: Record<string, readonly Role[]> = {
   "/dashboard": ROLES,
   "/dashboard/trains": ["OPERATOR", "ADMIN"],
   "/dashboard/trains/new": ["OPERATOR", "ADMIN"],
+  "/dashboard/trains/[trainId]": ["OPERATOR", "ADMIN"],
+  "/dashboard/trains/[trainId]/edit": ["OPERATOR", "ADMIN"],
   "/dashboard/bookings": ["OPERATOR", "ADMIN"],
   "/dashboard/users": ["ADMIN"],
 }
 
+/**
+ * Maps a concrete path to its route key so dynamic pages can be guarded with
+ * the real URL: `/dashboard/trains/6b0f…/edit` → `/dashboard/trains/[trainId]/edit`.
+ * Anything that is not a valid 24-hex id stays unmatched and is denied.
+ */
+function routeKey(pathname: string): string {
+  return pathname.replace(/\/[0-9a-f]{24}(?=\/|$)/gi, "/[trainId]")
+}
+
 /** Sections a role may see in the sidebar (undefined = route not guardable). */
 export function rolesAllowedFor(pathname: string): readonly Role[] | undefined {
-  return dashboardRouteRoles[pathname]
+  return dashboardRouteRoles[pathname] ?? dashboardRouteRoles[routeKey(pathname)]
 }
 
 export function canAccessRoute(pathname: string, role: unknown): boolean {

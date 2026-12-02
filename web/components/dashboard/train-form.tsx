@@ -19,14 +19,16 @@ import { Separator } from "@/components/ui/separator"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
 /**
- * UC-011 / SCR-014 — Operator/Admin train creation form.
+ * UC-011 / SCR-015 — Operator/Admin train form (create or update).
  *
- * Fields mirror the approved `CreateTrainRequest` contract (openapi.yaml):
- * name, number, origin, destination, departureTime, arrivalTime and fare
- * (BDT). `capacity` and `confirmedCount` are server-owned — capacity is shown
- * as the fixed value 100 and is never an input (AC-UC-011-01/03, PERM-008,
- * BINV-001). The POST is only reachable by an OPERATOR/ADMIN session; the
- * server enforces that again regardless of what this form does.
+ * Fields mirror the approved `CreateTrainRequest` / `UpdateTrainRequest`
+ * contracts (openapi.yaml): name, number, origin, destination,
+ * departureTime, arrivalTime and fare (BDT). `capacity` and `confirmedCount`
+ * are server-owned — capacity is shown as the fixed value 100 and is never an
+ * input (AC-UC-011-01/03, PERM-008, BINV-001).
+ *
+ * Pass `train` to switch from POST (create) to PATCH (update); both submit
+ * behind an OPERATOR/ADMIN session that the server re-checks.
  *
  * Station format stays free text (AMB-012).
  */
@@ -40,15 +42,8 @@ type TrainDraft = {
   fareBdt: string
 }
 
-type CreatedTrain = {
-  id: string
-  name: string
-  number: string
-  origin: string
-  destination: string
-  departureTime: string
-  arrivalTime: string
-}
+/** Existing train values seeded into the form for update mode. */
+type EditableTrain = TrainDraft & { id: string }
 
 type FieldKey = keyof TrainDraft
 
@@ -99,6 +94,24 @@ type ApiErrorEnvelope = {
   error?: { code?: string; message?: string; issues?: ApiIssue[] }
 }
 
+/** Success body: the `TrainDetail` projection returned by POST/PATCH. */
+type SavedTrain = {
+  id: string
+  name: string
+  number: string
+  origin: string
+  destination: string
+  departureTime: string
+}
+
+function isSavedTrain(value: unknown): value is SavedTrain {
+  if (typeof value !== "object" || value === null) return false
+  const v = value as Record<string, unknown>
+  return (["id", "name", "number", "origin", "destination", "departureTime"] as const).every(
+    (key) => typeof v[key] === "string"
+  )
+}
+
 function messageForFailure(status: number, body: ApiErrorEnvelope | null): string {
   if (status === 401) return "Your session has expired. Sign in again."
   if (status === 403) {
@@ -106,15 +119,29 @@ function messageForFailure(status: number, body: ApiErrorEnvelope | null): strin
       ? "Capacity is fixed at 100 by the server and cannot be sent."
       : "Your role does not allow this action."
   }
+  if (status === 404) return "This train no longer exists."
   if (status === 415) return "Unexpected request format. Reload the page."
   if (body?.error?.message) return body.error.message
   if (status >= 500) return "Server error. Please try again."
   return "Could not save the train. Check the fields and try again."
 }
 
-export default function TrainForm() {
+export default function TrainForm({ train }: { train?: EditableTrain }) {
   const router = useRouter()
-  const [draft, setDraft] = useState<TrainDraft>(emptyDraft)
+  const isUpdate = train !== undefined
+  const initialDraft: TrainDraft = train
+    ? {
+        name: train.name,
+        number: train.number,
+        origin: train.origin,
+        destination: train.destination,
+        departureTime: train.departureTime,
+        arrivalTime: train.arrivalTime,
+        fareBdt: train.fareBdt,
+      }
+    : emptyDraft
+
+  const [draft, setDraft] = useState<TrainDraft>(initialDraft)
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({})
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -149,17 +176,20 @@ export default function TrainForm() {
 
     setSubmitting(true)
     try {
-      const response = await fetch("/api/v1/trains", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(payload),
-      })
-      const body: (CreatedTrain & ApiErrorEnvelope) | null = await response
-        .json()
-        .catch(() => null)
+      const response = await fetch(
+        isUpdate ? `/api/v1/trains/${train.id}` : "/api/v1/trains",
+        {
+          method: isUpdate ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(payload),
+        }
+      )
+      const body: unknown = await response.json().catch(() => null)
+      const saved = isSavedTrain(body) ? body : null
 
-      if (!response.ok || !body?.id) {
-        const fieldIssues = (body?.error?.issues ?? []).filter(
+      if (!response.ok || saved === null) {
+        const envelope = (body as ApiErrorEnvelope | null) ?? null
+        const fieldIssues = (envelope?.error?.issues ?? []).filter(
           (issue) => issue.path in emptyDraft
         )
         if (fieldIssues.length > 0 && response.status === 400) {
@@ -172,17 +202,17 @@ export default function TrainForm() {
           }
           setErrors(next)
         }
-        setFormError(messageForFailure(response.status, body))
+        setFormError(messageForFailure(response.status, envelope))
         return
       }
 
       setFormError(null)
 
       // Saved: confirm with a toast, then go back to the All Trains list.
-      toast.success(`Train "${body.name}" created`, {
-        description: `${body.origin} → ${body.destination} · dep ${body.departureTime} · ${body.number}`,
+      toast.success(`Train "${saved.name}" ${isUpdate ? "updated" : "created"}`, {
+        description: `${saved.origin} → ${saved.destination} · dep ${saved.departureTime} · ${saved.number}`,
       })
-      setDraft(emptyDraft)
+      if (!isUpdate) setDraft(emptyDraft)
       router.push("/dashboard/trains")
       router.refresh()
     } catch {
@@ -193,7 +223,7 @@ export default function TrainForm() {
   }
 
   function handleReset() {
-    setDraft(emptyDraft)
+    setDraft(initialDraft)
     setErrors({})
     setFormError(null)
   }
@@ -203,7 +233,7 @@ export default function TrainForm() {
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle>New Train</CardTitle>
+            <CardTitle>{isUpdate ? "Update Train" : "New Train"}</CardTitle>
             <CardDescription>
               Schedule and fare details only — capacity is fixed by the server.
             </CardDescription>
@@ -379,7 +409,7 @@ export default function TrainForm() {
                     Saving…
                   </>
                 ) : (
-                  "Create Train"
+                  isUpdate ? "Save Changes" : "Create Train"
                 )}
               </Button>
             </div>
