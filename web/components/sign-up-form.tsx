@@ -109,7 +109,8 @@ export default function SignUpForm() {
         return
       }
 
-      router.push("/")
+      // Everyone lands on the dashboard; role-based routing is added later.
+      router.push("/dashboard")
       router.refresh()
     } catch {
       setError("Could not reach the server. Please try again.")

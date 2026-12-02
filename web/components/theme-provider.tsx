@@ -47,7 +47,9 @@ function ThemeHotkey() {
         return
       }
 
-      if (event.key.toLowerCase() !== "d") {
+      // Some libraries dispatch synthetic keydown events that carry no `key`,
+      // so guard before reading it.
+      if (typeof event.key !== "string" || event.key.toLowerCase() !== "d") {
         return
       }
 

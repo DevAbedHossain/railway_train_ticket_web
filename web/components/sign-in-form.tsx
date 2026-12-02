@@ -22,19 +22,14 @@ const labelClasses = "mb-1.5 block text-xs font-medium text-muted-foreground"
  * FLOW-AUTH-01 / AC-UC-002-01: route by the role the server persisted on
  * the account — never by anything the client decides.
  *
- * Staff landing (SCR-013) does not exist yet (dashboard step), so every
- * role currently lands on the passenger home.
+ * All three roles currently share the staff dashboard (SCR-013) as their
+ * landing page; passenger home vs staff landing split comes with the
+ * per-role pages later.
  */
 function destinationForRole(role: string | undefined) {
-  switch (role) {
-    case "ADMIN":
-    case "OPERATOR":
-      // TODO: replace with the SCR-013 staff landing when it is built.
-      return "/"
-    case "PASSENGER":
-    default:
-      return "/"
-  }
+  // TODO: split passenger home vs staff landing (SCR-013) per role later.
+  void role
+  return "/dashboard"
 }
 
 function signInErrorMessage(error: { code?: string; message?: string }) {
