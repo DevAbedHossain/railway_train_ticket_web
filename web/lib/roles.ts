@@ -36,6 +36,7 @@ export function roleLabel(value: unknown): string {
 export const dashboardRouteRoles: Record<string, readonly Role[]> = {
   "/dashboard": ROLES,
   "/dashboard/trains": ["OPERATOR", "ADMIN"],
+  "/dashboard/trains/new": ["OPERATOR", "ADMIN"],
   "/dashboard/bookings": ["OPERATOR", "ADMIN"],
   "/dashboard/users": ["ADMIN"],
 }

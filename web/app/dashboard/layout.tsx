@@ -1,20 +1,19 @@
 import type { Metadata } from "next"
-import { ShieldCheck } from "lucide-react"
 import Navbar from "@/components/layout/navbar"
 import DashboardNav from "@/components/dashboard/dashboard-nav"
-import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
+import { Toaster } from "@/components/ui/sonner"
 
 export const metadata: Metadata = {
-  title: "Dashboard | RAILWAY",
+  title: "Dashboard | RAILWAY Dashboard",
   description: "Staff dashboard for train, booking and user management.",
 }
 
 /**
  * SCR-013–SCR-017 shell: navbar + sidebar + content area.
  *
- * TODO(authorization): the dashboard and its routes are not access-restricted
- * yet (instructed); role-based protection (PERM-006/007/009/010) comes later.
+ * Each page is guarded server-side by `requireDashboardRoute` (UC-014,
+ * PERM-006/007/009) and the sidebar only shows links the session's role allows.
  */
 export default function DashboardLayout({
   children,
@@ -26,15 +25,9 @@ export default function DashboardLayout({
         <aside className="w-full shrink-0 lg:w-64">
           <Card size="sm" className="gap-4">
             <CardContent className="p-4">
-              <div className="mb-3 flex items-center justify-between px-1">
-                <p className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-                  Staff Menu
-                </p>
-                <Badge variant="outline">
-                  <ShieldCheck aria-hidden className="size-3" />
-                  Open
-                </Badge>
-              </div>
+              <p className="mb-3 px-1 text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+                Staff Menu
+              </p>
               <DashboardNav />
             </CardContent>
           </Card>
@@ -42,6 +35,9 @@ export default function DashboardLayout({
 
         <main className="min-w-0 flex-1">{children}</main>
       </div>
+
+      {/* Toast host for dashboard actions (train creation, etc.). */}
+      <Toaster position="top-right" richColors />
     </div>
   )
 }

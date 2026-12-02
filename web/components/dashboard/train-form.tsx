@@ -1,7 +1,9 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
-import { CheckCircle2, LoaderCircle } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { toast } from "sonner"
+import { LoaderCircle } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -111,11 +113,11 @@ function messageForFailure(status: number, body: ApiErrorEnvelope | null): strin
 }
 
 export default function TrainForm() {
+  const router = useRouter()
   const [draft, setDraft] = useState<TrainDraft>(emptyDraft)
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({})
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
-  const [created, setCreated] = useState<CreatedTrain | null>(null)
 
   function update(field: FieldKey, value: string) {
     setDraft((current) => ({ ...current, [field]: value }))
@@ -130,7 +132,6 @@ export default function TrainForm() {
     const found = validate(draft)
     setErrors(found)
     setFormError(null)
-    setCreated(null)
     if (Object.keys(found).length > 0) return
 
     const payload = {
@@ -175,16 +176,15 @@ export default function TrainForm() {
         return
       }
 
-      setCreated({
-        id: body.id,
-        name: body.name,
-        number: body.number,
-        origin: body.origin,
-        destination: body.destination,
-        departureTime: body.departureTime,
-        arrivalTime: body.arrivalTime,
+      setFormError(null)
+
+      // Saved: confirm with a toast, then go back to the All Trains list.
+      toast.success(`Train "${body.name}" created`, {
+        description: `${body.origin} → ${body.destination} · dep ${body.departureTime} · ${body.number}`,
       })
       setDraft(emptyDraft)
+      router.push("/dashboard/trains")
+      router.refresh()
     } catch {
       setFormError("Could not reach the server. Check your connection and retry.")
     } finally {
@@ -196,7 +196,6 @@ export default function TrainForm() {
     setDraft(emptyDraft)
     setErrors({})
     setFormError(null)
-    setCreated(null)
   }
 
   return (
@@ -386,24 +385,6 @@ export default function TrainForm() {
             </div>
           </div>
         </form>
-
-        {created ? (
-          <Alert className="mt-5">
-            <CheckCircle2 aria-hidden className="size-4 text-primary" />
-            <AlertTitle>Train created</AlertTitle>
-            <AlertDescription>
-              <p className="mb-1">
-                <span className="font-semibold">{created.name}</span> ({created.number}) ·{" "}
-                {created.origin} → {created.destination} · dep {created.departureTime} ·
-                arr {created.arrivalTime}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Saved with your Operator/Admin session as the creator. Train id:{" "}
-                <code className="font-mono">{created.id}</code>
-              </p>
-            </AlertDescription>
-          </Alert>
-        ) : null}
       </CardContent>
     </Card>
   )
