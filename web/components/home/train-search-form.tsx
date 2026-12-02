@@ -113,6 +113,48 @@ function Field({
 const inputClasses =
   "w-full min-w-0 bg-transparent text-sm font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground"
 
+/**
+ * Station picker. A native <select> always lists every station — unlike the
+ * former <input list> + <datalist>, which the browser filters by the current
+ * text, so after one pick only that station was offered again.
+ * A value not in the list (e.g. from a shared URL) is kept as an extra option.
+ */
+function StationSelect({
+  id,
+  name,
+  value,
+  onChange,
+}: {
+  id: string
+  name: string
+  value: string
+  onChange: (value: string) => void
+}) {
+  const options = stations.includes(value) ? stations : [value, ...stations]
+
+  return (
+    <div className="relative">
+      <select
+        id={id}
+        name={name}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={cn(inputClasses, "cursor-pointer appearance-none truncate pr-6")}
+      >
+        {options.map((station) => (
+          <option key={station} value={station}>
+            {station}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 right-0 size-4 -translate-y-1/2 text-muted-foreground"
+      />
+    </div>
+  )
+}
+
 export default function TrainSearchForm({ onSearch, initial }: TrainSearchFormProps) {
   const router = useRouter()
   const [from, setFrom] = useState(nonEmpty(initial?.from) ?? "Dhaka")
@@ -163,34 +205,14 @@ export default function TrainSearchForm({ onSearch, initial }: TrainSearchFormPr
       <div className="flex flex-col lg:flex-row">
         <div className="relative flex flex-col lg:flex-[1.6] lg:flex-row">
           <Field label="From" htmlFor="from" className="flex-1">
-            <input
-              id="from"
-              name="from"
-              type="text"
-              list="station-options"
-              autoComplete="off"
-              value={from}
-              onChange={(event) => setFrom(event.target.value)}
-              placeholder="Origin station"
-              className={inputClasses}
-            />
+            <StationSelect id="from" name="from" value={from} onChange={setFrom} />
           </Field>
           <Field
             label="To"
             htmlFor="to"
             className="flex-1 border-t border-border lg:border-t-0 lg:border-l"
           >
-            <input
-              id="to"
-              name="to"
-              type="text"
-              list="station-options"
-              autoComplete="off"
-              value={to}
-              onChange={(event) => setTo(event.target.value)}
-              placeholder="Destination station"
-              className={inputClasses}
-            />
+            <StationSelect id="to" name="to" value={to} onChange={setTo} />
           </Field>
           <button
             type="button"
@@ -264,12 +286,6 @@ export default function TrainSearchForm({ onSearch, initial }: TrainSearchFormPr
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
-
-      <datalist id="station-options">
-        {stations.map((station) => (
-          <option key={station} value={station} />
-        ))}
-      </datalist>
     </form>
   )
 }

@@ -2,7 +2,8 @@ import type { Metadata } from "next"
 import Navbar from "@/components/layout/navbar"
 import TrainSearchForm from "@/components/home/train-search-form"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { fetchTrains } from "@/lib/trains"
+import TrainResultCard, { type TrainResult } from "@/components/search/train-result-card"
+import { fetchTrains, trainIdOf } from "@/lib/trains"
 
 export const metadata: Metadata = {
   title: "Find Trains | RAILWAY",
@@ -19,8 +20,8 @@ function first(value: string | string[] | undefined): string | undefined {
  *
  * Shows the same search box as the home page, prefilled from the query string
  * (`origin`, `destination`, `departureDate`, `passengers`). Submitting it
- * updates the URL and reloads the trains for that origin → destination; for
- * now only the match count is shown, the result list comes later.
+ * updates the URL and reloads the trains for that origin → destination.
+ * Results show the count plus one card per train; "Select" opens SCR-003.
  */
 export default async function FindTrainsPage({
   searchParams,
@@ -41,6 +42,42 @@ export default async function FindTrainsPage({
   const origin = initial.from?.trim() || undefined
   const destination = initial.to?.trim() || undefined
   const trains = await fetchTrains({ origin, destination })
+
+  // Public projection only — staff fields (creator, raw counters) never render.
+  const results: TrainResult[] | null =
+    trains === null
+      ? null
+      : trains.flatMap((train) => {
+          const id = trainIdOf(train)
+          if (id === null) return []
+          const capacity = train.capacity ?? 100
+          return [
+            {
+              id,
+              name: train.name,
+              number: train.number,
+              origin: train.origin,
+              destination: train.destination,
+              departureTime: train.departureTime,
+              arrivalTime: train.arrivalTime,
+              fareMinor: Number(train.fare?.amountMinor ?? 0),
+              remainingSeats: Math.max(0, capacity - (train.confirmedCount ?? 0)),
+            },
+          ]
+        })
+
+  const passengerCount = Number(initial.passengers)
+  const passengers =
+    Number.isInteger(passengerCount) && passengerCount >= 1 && passengerCount <= 8
+      ? passengerCount
+      : 1
+
+  // Carry the date and passenger count into SCR-003 for the booking step.
+  function selectHrefFor(trainId: string): string {
+    const query = new URLSearchParams({ passengers: String(passengers) })
+    if (initial.date) query.set("departureDate", initial.date)
+    return `/trains/${trainId}?${query.toString()}`
+  }
 
   return (
     <>
@@ -73,6 +110,31 @@ export default async function FindTrainsPage({
               ) : null}
             </p>
           )}
+
+          {results && results.length > 0 ? (
+            <>
+              <ul className="mt-4 flex flex-col gap-3">
+                {results.map((train) => (
+                  <li key={train.id}>
+                    <TrainResultCard
+                      train={train}
+                      passengers={passengers}
+                      selectHref={selectHrefFor(train.id)}
+                    />
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 text-xs text-muted-foreground">
+                Remaining seats are advisory — seats are only confirmed after payment succeeds.
+              </p>
+            </>
+          ) : null}
+
+          {results && results.length === 0 ? (
+            <p className="mt-4 rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+              No trains run on this route. Try a different origin or destination.
+            </p>
+          ) : null}
         </section>
       </main>
     </>
