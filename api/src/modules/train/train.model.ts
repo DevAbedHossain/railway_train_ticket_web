@@ -6,8 +6,25 @@ export interface Money {
     currency: "BDT";
 }
 
-export interface Train {
-    _id: string;
+/**
+ * `createdBy` and the two snapshots record who created the train, so the
+ * future per-Owner CRUD scope ("an Operator may only add/edit/delete/read the
+ * trains they created") can be enforced from the stored record alone.
+ *
+ * NOTE: these three fields extend the approved `trains` schema
+ * (COLLECTION_SCHEMAS.md section 3.1, which lists no creator field); the doc
+ * needs a matching update.
+ */
+export interface TrainCreator {
+    /** Better Auth user id of the authenticated Operator/Admin session. */
+    createdBy: string;
+    /** Display snapshot; the account can be renamed later. */
+    createdByName: string;
+    createdByEmail: string;
+}
+
+export interface Train extends TrainCreator {
+    _id: ObjectId;
     name: string;
     number: string;
     origin: string;

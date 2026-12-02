@@ -3,25 +3,13 @@ import {
     updateUserRole as updateUserRoleRepo,
     type UserSummary,
 } from "../identity/user.repository.ts";
+import { validationError, type ServiceIssue, type ServiceResult } from "../platform/result.ts";
+
+// Shared result shapes live in platform/result.ts (also used by the train module).
+export type { ServiceIssue, ServiceResult };
 
 /** The three approved roles only (USE_CASES.md UC-013 E2, CON-010). */
 export const SUPPORTED_ROLES = ["PASSENGER", "OPERATOR", "ADMIN"] as const;
-
-export type ServiceIssue = {
-    path: string;
-    code: string;
-    message: string;
-};
-
-export type ServiceResult<T> =
-    | { ok: true; data: T }
-    | {
-          ok: false;
-          status: number;
-          code: string;
-          message: string;
-          issues?: ServiceIssue[];
-      };
 
 export type PageQuery = {
     page?: unknown;
@@ -31,10 +19,6 @@ export type PageQuery = {
 const DEFAULT_PAGE = 1;
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
-
-function validationError(message: string, issues: ServiceIssue[]): ServiceResult<never> {
-    return { ok: false, status: 400, code: "VALIDATION_ERROR", message, issues };
-}
 
 /** UC-013 step 1 + API_DESIGN.md section 5.5 pagination rules. */
 export async function listUsers(query: PageQuery): Promise<
