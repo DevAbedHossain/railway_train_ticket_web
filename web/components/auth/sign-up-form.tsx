@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { Eye, EyeOff, LoaderCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { authClient } from "@/lib/auth-client"
+import { authHref } from "@/lib/redirect"
 import { cn } from "@/lib/utils"
 
 /** Mirrors `minPasswordLength` in api/src/modules/identity/auth.ts. */
@@ -64,7 +65,12 @@ function signUpErrorMessage(error: { code?: string; message?: string }) {
   }
 }
 
-export default function SignUpForm() {
+/**
+ * `redirectTo` is an already-sanitized same-site path (lib/redirect.ts). New
+ * accounts are always PASSENGER, so a guest who started booking continues
+ * straight to the booking page.
+ */
+export default function SignUpForm({ redirectTo = null }: { redirectTo?: string | null }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -109,8 +115,8 @@ export default function SignUpForm() {
         return
       }
 
-      // Everyone lands on the dashboard; role-based routing is added later.
-      router.push("/dashboard")
+      // Back to where the guest started (e.g. booking), else the dashboard.
+      router.push(redirectTo ?? "/dashboard")
       router.refresh()
     } catch {
       setError("Could not reach the server. Please try again.")
@@ -219,7 +225,7 @@ export default function SignUpForm() {
       <p className="text-center text-sm text-muted-foreground">
         Already have an account?{" "}
         <Link
-          href="/sign-in"
+          href={authHref("/sign-in", redirectTo)}
           className="font-semibold text-primary underline-offset-4 hover:underline"
         >
           Sign in

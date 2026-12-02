@@ -22,6 +22,7 @@ import {
   seatLabel,
   type CoachId,
 } from "@/lib/seat-layout"
+import { authHref } from "@/lib/redirect"
 import { formatBdt } from "@/lib/train-format"
 import { cn } from "@/lib/utils"
 
@@ -286,22 +287,27 @@ export default function SeatSelector({
                 to continue.
               </p>
             </>
-          ) : viewer === "guest" ? (
-            <Link
-              href="/sign-in"
-              className={buttonVariants({ size: "lg", className: "h-11 w-full gap-2 font-semibold" })}
-            >
-              <LogIn aria-hidden className="size-4" />
-              Sign in to book
-            </Link>
           ) : complete ? (
-            <Link
-              href={continueHref}
-              className={buttonVariants({ size: "lg", className: "h-11 w-full gap-2 font-semibold" })}
-            >
-              Continue to booking
-              <ArrowRight aria-hidden className="size-4" />
-            </Link>
+            <>
+              <Link
+                href={
+                  viewer === "guest"
+                    ? authHref("/sign-in", continueHref)
+                    : continueHref
+                }
+                className={buttonVariants({ size: "lg", className: "h-11 w-full gap-2 font-semibold" })}
+              >
+                {viewer === "guest" ? <LogIn aria-hidden className="size-4" /> : null}
+                Continue to booking
+                <ArrowRight aria-hidden className="size-4" />
+              </Link>
+              {viewer === "guest" ? (
+                <p className="text-xs text-muted-foreground">
+                  You&apos;ll sign in or create an account first, then come straight back to
+                  booking with these seats.
+                </p>
+              ) : null}
+            </>
           ) : (
             <>
               <Button disabled size="lg" className="h-11 w-full gap-2">

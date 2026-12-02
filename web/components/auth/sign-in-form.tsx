@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { Eye, EyeOff, LoaderCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { authClient } from "@/lib/auth-client"
+import { authHref } from "@/lib/redirect"
 import { cn } from "@/lib/utils"
 
 const inputClasses = cn(
@@ -46,7 +47,13 @@ function signInErrorMessage(error: { code?: string; message?: string }) {
   }
 }
 
-export default function SignInForm() {
+/**
+ * `redirectTo` is an already-sanitized same-site path (lib/redirect.ts), e.g.
+ * the booking page a guest started from. When present, every role goes there
+ * after sign-in; pages it leads to re-check the role (the booking page sends
+ * non-Passengers back to the train details).
+ */
+export default function SignInForm({ redirectTo = null }: { redirectTo?: string | null }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -78,7 +85,7 @@ export default function SignInForm() {
         return
       }
 
-      router.push(destinationForRole(data?.user?.role))
+      router.push(redirectTo ?? destinationForRole(data?.user?.role))
       router.refresh()
     } catch {
       setError("Could not reach the server. Please try again.")
@@ -163,7 +170,7 @@ export default function SignInForm() {
       <p className="text-center text-sm text-muted-foreground">
         New to RAILWAY?{" "}
         <Link
-          href="/sign-up"
+          href={authHref("/sign-up", redirectTo)}
           className="font-semibold text-primary underline-offset-4 hover:underline"
         >
           Create an account

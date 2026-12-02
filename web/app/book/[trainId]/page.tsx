@@ -8,7 +8,9 @@ import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Toaster } from "@/components/ui/sonner"
 import { parseSeatIds } from "@/lib/seat-layout"
+import { authHref } from "@/lib/redirect"
 import {
+  bookingHref,
   formatTravelDate,
   parseSearchQuery,
   trainDetailsHref,
@@ -28,7 +30,8 @@ const OBJECT_ID = /^[0-9a-f]{24}$/i
  * SCR-006 — Passenger Information and Payment Review (UC-005).
  *
  * Guards (UI only — the booking API must re-check session and role):
- * - no session → /sign-in (AC-UC-004-03)
+ * - no session → /sign-in?redirect=<this page> (AC-UC-004-03), returning here
+ *   with the same search and seats after sign-in/sign-up
  * - not a Passenger → back to the train details (PERM-004)
  * - seats missing or not one per passenger → back to pick seats
  *
@@ -54,7 +57,11 @@ export default async function BookTrainPage({
   )
 
   const user = await getSessionUser()
-  if (user === null) redirect("/sign-in")
+  // Guest: sign in (or sign up) first, then come back to this exact page.
+  if (user === null) {
+    const self = `${bookingHref(trainId, query)}&seats=${encodeURIComponent(seats.join(","))}`
+    redirect(authHref("/sign-in", self))
+  }
   if (user.role !== "PASSENGER") redirect(detailsHref)
   // One seat per passenger must be chosen on the details page first.
   if (seats.length !== query.passengers) redirect(detailsHref)

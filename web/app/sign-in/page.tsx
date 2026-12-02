@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { LogIn, ShieldCheck } from "lucide-react"
 import Navbar from "@/components/layout/navbar"
+import { safeRedirect } from "@/lib/redirect"
 import SignInForm from "@/components/auth/sign-in-form"
 
 export const metadata: Metadata = {
@@ -11,7 +12,13 @@ export const metadata: Metadata = {
 const panelShadow =
   "shadow-[0_1px_2px_rgba(16,28,44,0.04),0_20px_44px_-28px_rgba(16,28,44,0.30)]"
 
-export default function SignInPage() {
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ redirect?: string | string[] }>
+}) {
+  const redirectTo = safeRedirect((await searchParams).redirect)
+
   return (
     <>
       <Navbar />
@@ -32,7 +39,12 @@ export default function SignInPage() {
         <div
           className={`mt-8 rounded-2xl border border-border bg-card p-6 sm:p-8 ${panelShadow}`}
         >
-          <SignInForm />
+          {redirectTo ? (
+            <p className="mb-6 rounded-lg bg-primary/5 px-4 py-3 text-sm text-foreground">
+              Sign in to continue your booking — you&apos;ll return to your selected seats.
+            </p>
+          ) : null}
+          <SignInForm redirectTo={redirectTo} />
         </div>
 
         <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
