@@ -29,8 +29,43 @@ const SERVER_OWNED_FIELDS = ["capacity", "confirmedCount"] as const;
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const OBJECT_ID_PATTERN = /^[a-fA-F0-9]{24}$/;
 
-const loadAllTrains = async (): Promise<Train[]> => {
-    return trainCollection.find().toArray();
+const MAX_STATION_LENGTH = 100;
+
+/**
+ * GET /api/v1/trains — catalog list with optional route filter (FR-005/006).
+ *
+ * - No filter: the whole catalog (used by the staff dashboard list).
+ * - `origin` / `destination`: exact equality, served by the approved
+ *   `{ origin, destination, departureTime }` index and ordered by departure
+ *   time (default sort `departureTime:asc`, API_DESIGN 5.5).
+ * - `departureDate` is accepted but not applied: trains have no service date
+ *   yet (DAMB-001 / AMB-004).
+ */
+const searchTrains = async (query: Record<string, unknown>): Promise<ServiceResult<Train[]>> => {
+    const issues: ServiceIssue[] = [];
+    const filter: { origin?: string; destination?: string } = {};
+
+    for (const field of ["origin", "destination"] as const) {
+        const value = query[field];
+        if (value === undefined) continue;
+        if (typeof value !== "string" || value.trim() === "" || value.length > MAX_STATION_LENGTH) {
+            issues.push({
+                path: field,
+                code: "INVALID_FIELD",
+                message: `${field} must be a non-empty string of at most ${MAX_STATION_LENGTH} characters.`,
+            });
+            continue;
+        }
+        filter[field] = value.trim();
+    }
+
+    if (issues.length > 0) return validationError("Request validation failed.", issues);
+
+    const isFiltered = Object.keys(filter).length > 0;
+    const cursor = trainCollection.find(filter);
+    const trains = await (isFiltered ? cursor.sort({ departureTime: 1 }) : cursor).toArray();
+
+    return { ok: true, data: trains };
 };
 
 /** Response projection for a train detail (openapi TrainDetail). */
@@ -352,7 +387,7 @@ export async function deleteTrain(
 }
 
 export default {
-    loadAllTrains,
+    searchTrains,
     createTrain,
     getTrain,
     updateTrain,

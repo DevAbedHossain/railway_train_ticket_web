@@ -44,9 +44,16 @@ function rejectNonJson(req: Request, res: Response): boolean {
     return true;
 }
 
+/** GET /api/v1/trains[?origin=&destination=] — catalog list, optionally filtered by route. */
 const getAllTrains = async (req: Request, res: Response) => {
-    const trains = await trainService.loadAllTrains();
-    res.send({ data: trains });
+    const result = await trainService.searchTrains(req.query as Record<string, unknown>);
+
+    if (!result.ok) {
+        sendError(res, result);
+        return;
+    }
+
+    res.send({ data: result.data });
 };
 
 /** GET /api/v1/trains/{trainId} — approved catalog read (openapi getTrain). */

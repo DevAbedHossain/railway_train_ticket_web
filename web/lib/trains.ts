@@ -39,10 +39,24 @@ export function fareOf(train: DashboardTrain): string {
   return `${(amount / 100).toFixed(2)} BDT`
 }
 
-/** Full catalog list; null when the API is unreachable. */
-export async function fetchTrains(): Promise<DashboardTrain[] | null> {
+/** Optional route filter for `GET /api/v1/trains` (exact match on the server). */
+export type TrainFilter = {
+  origin?: string
+  destination?: string
+}
+
+/**
+ * Catalog list — the whole catalog without a filter, or only the trains on
+ * the given route. null when the API is unreachable or rejects the filter.
+ */
+export async function fetchTrains(filter: TrainFilter = {}): Promise<DashboardTrain[] | null> {
+  const query = new URLSearchParams()
+  if (filter.origin?.trim()) query.set("origin", filter.origin.trim())
+  if (filter.destination?.trim()) query.set("destination", filter.destination.trim())
+  const suffix = query.size > 0 ? `?${query.toString()}` : ""
+
   try {
-    const response = await fetch(`${API_BASE_URL}/api/v1/trains`, {
+    const response = await fetch(`${API_BASE_URL}/api/v1/trains${suffix}`, {
       cache: "no-store",
       headers: { Accept: "application/json" },
     })

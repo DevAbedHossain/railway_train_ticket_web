@@ -19,8 +19,8 @@ function first(value: string | string[] | undefined): string | undefined {
  *
  * Shows the same search box as the home page, prefilled from the query string
  * (`origin`, `destination`, `departureDate`, `passengers`). Submitting it
- * updates the URL and reloads the data. For now every search loads the whole
- * catalog and shows only the total count; filtering and results come later.
+ * updates the URL and reloads the trains for that origin → destination; for
+ * now only the match count is shown, the result list comes later.
  */
 export default async function FindTrainsPage({
   searchParams,
@@ -35,9 +35,12 @@ export default async function FindTrainsPage({
     passengers: first(params.passengers),
   }
 
-  // Step 1: load the full catalog (no filters yet) and show the total.
-  // null = API unreachable, distinct from an empty catalog.
-  const trains = await fetchTrains()
+  // Load the trains on the searched route (no route → whole catalog).
+  // departureDate/passengers are not applied yet (no service date, DAMB-001).
+  // null = API unreachable, distinct from zero matches.
+  const origin = initial.from?.trim() || undefined
+  const destination = initial.to?.trim() || undefined
+  const trains = await fetchTrains({ origin, destination })
 
   return (
     <>
@@ -59,7 +62,15 @@ export default async function FindTrainsPage({
               <span className="font-heading text-2xl font-extrabold text-foreground">
                 {trains.length}
               </span>{" "}
-              {trains.length === 1 ? "train" : "trains"} available
+              {trains.length === 1 ? "train" : "trains"} found
+              {origin || destination ? (
+                <>
+                  {" "}
+                  {origin ? <>from <span className="font-semibold text-foreground">{origin}</span></> : null}
+                  {origin && destination ? " " : null}
+                  {destination ? <>to <span className="font-semibold text-foreground">{destination}</span></> : null}
+                </>
+              ) : null}
             </p>
           )}
         </section>
