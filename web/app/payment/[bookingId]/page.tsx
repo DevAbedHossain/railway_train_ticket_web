@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
-import { ArrowRight, TrainFront, UserRound } from "lucide-react"
+import { ArrowLeft, ArrowRight, TrainFront, UserRound } from "lucide-react"
 import Navbar from "@/components/layout/navbar"
 import PayNowButton from "@/components/booking/pay-now-button"
 import { Badge } from "@/components/ui/badge"
@@ -57,7 +57,15 @@ export default async function PaymentPage({
     <>
       <Navbar />
       <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-6">
-        <header>
+        <Link
+          href={`/trains/${booking.trainId}`}
+          className={buttonVariants({ variant: "ghost", size: "sm", className: "-ml-2 gap-2" })}
+        >
+          <ArrowLeft aria-hidden className="size-4" />
+          Back to train details
+        </Link>
+
+        <header className="mt-4">
           <p className="text-xs font-semibold tracking-[0.18em] text-primary uppercase">
             Payment
           </p>
