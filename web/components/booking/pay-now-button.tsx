@@ -6,11 +6,11 @@ import { CreditCard, LoaderCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 /**
- * SCR-007 — Pay Now. Calls GET /api/v1/payments/init and sends the browser
- * to the SSLCommerz gateway URL it returns.
+ * SCR-007 — Pay Now. POSTs `{ bookingId }` to /api/v1/payments/init and
+ * sends the browser to the SSLCommerz gateway URL it returns.
  *
- * NOTE: the server's init route does not take `bookingId` yet (hard-coded
- * amount/tran_id); it is passed along once the server side is updated.
+ * NOTE: the server only logs `bookingId` for now (amount/tran_id are still
+ * hard-coded there).
  */
 export default function PayNowButton({ bookingId }: { bookingId: string }) {
   const [paying, setPaying] = useState(false)
@@ -20,7 +20,9 @@ export default function PayNowButton({ bookingId }: { bookingId: string }) {
     setPaying(true)
     try {
       const response = await fetch("/api/v1/payments/init", {
-        headers: { Accept: "application/json" },
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ bookingId }),
       })
       const body: unknown = await response.json().catch(() => null)
       const result = body as { success?: unknown; url?: unknown } | null
