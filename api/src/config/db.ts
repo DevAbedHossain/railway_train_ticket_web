@@ -1,5 +1,5 @@
 import { MongoClient } from 'mongodb';
-import 'dotenv/config'
+import 'dotenv/config';
 
 export const client = new MongoClient(`mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.tqnkhjj.mongodb.net/`);
 
