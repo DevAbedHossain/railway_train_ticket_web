@@ -9,3 +9,11 @@ export const bookingRouter = Router();
 const passengerOnly = requireRole("PASSENGER");
 
 bookingRouter.post("/", passengerOnly, bookingController.createBooking);
+
+// getBooking: Passenger → own booking only (404 otherwise, enforced in the
+// service); Operator/Admin may read any booking.
+bookingRouter.get(
+    "/:bookingId",
+    requireRole("PASSENGER", "OPERATOR", "ADMIN"),
+    bookingController.getBooking
+);

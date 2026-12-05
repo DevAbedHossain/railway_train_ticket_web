@@ -189,6 +189,36 @@ export async function createBooking(
     return { ok: true, data: { booking: toDetail(booking) } };
 }
 
+/** Path-id validation: 400 INVALID_REQUEST for a malformed id (API_DESIGN 5.3). */
+function parseBookingId(bookingId: unknown): ObjectId | ServiceResult<never> {
+    if (typeof bookingId !== "string" || !OBJECT_ID_PATTERN.test(bookingId)) {
+        return failure(400, "INVALID_REQUEST", "Request validation failed.", [
+            { path: "bookingId", code: "INVALID_ID", message: "bookingId must be a 24-character hex id." },
+        ]);
+    }
+    return new ObjectId(bookingId);
+}
+
+/**
+ * Read one booking (openapi getBooking). A Passenger may read only their own
+ * booking; another user's booking returns 404 so its existence is not
+ * exposed. Operator/Admin reads are unscoped.
+ */
+export async function getBooking(
+    bookingId: unknown,
+    actor: AuthUser
+): Promise<ServiceResult<{ booking: BookingDetail }>> {
+    const id = parseBookingId(bookingId);
+    if (!(id instanceof ObjectId)) return id;
+
+    const filter = actor.role === "PASSENGER" ? { _id: id, userId: actor.userId } : { _id: id };
+    const booking = await bookingCollection.findOne(filter);
+    if (booking === null) return failure(404, "NOT_FOUND", "Booking not found.");
+
+    return { ok: true, data: { booking: toDetail(booking) } };
+}
+
 export default {
     createBooking,
+    getBooking,
 };

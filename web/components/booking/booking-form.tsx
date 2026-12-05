@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, type FormEvent } from "react"
+import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Armchair, CreditCard, LoaderCircle, Mail, UserRound } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -27,8 +28,9 @@ import { formatBdt } from "@/lib/train-format"
  * signed-in account and are read-only — the confirmation email goes there.
  *
  * Submit validates and builds the approved `CreateBookingRequest` body
- * (`{ trainId, quantity, passengerNames }`, openapi.yaml). It does NOT call
- * the API yet; that comes with the booking/payment step.
+ * (`{ trainId, quantity, passengerNames }`, openapi.yaml) and POSTs it to
+ * /api/v1/bookings, which saves an unpaid (PENDING_PAYMENT) booking and
+ * returns its `bookingId`; the user is then sent to /payment/{bookingId}.
  */
 
 /** Approved request body for POST /api/v1/bookings (openapi CreateBookingRequest). */
@@ -36,6 +38,24 @@ export type CreateBookingRequest = {
   trainId: string
   quantity: number
   passengerNames: string[]
+}
+
+/** 201 body of POST /api/v1/bookings. */
+type CreateBookingResponse = {
+  bookingId: string
+  booking: { id: string; status: string; quantity: number }
+}
+
+/** Standard API error envelope (API_DESIGN.md 5.3/5.4). */
+type ApiErrorEnvelope = {
+  error?: { code?: string; message?: string; issues?: { path: string; message: string }[] }
+}
+
+function messageForFailure(status: number, envelope: ApiErrorEnvelope | null): string {
+  if (status === 401) return "Your session has expired. Sign in again to book."
+  if (status === 403) return "Only passenger accounts can book tickets."
+  if (status === 404) return "This train is no longer available."
+  return envelope?.error?.message ?? "Could not save the booking. Please try again."
 }
 
 /** Name formatting rules are deferred (AMB-012); only a sanity length cap here. */
@@ -60,12 +80,15 @@ export default function BookingForm({
   fareMinor: number
   account: { name: string; email: string }
 }) {
+  const router = useRouter()
   const quantity = seats.length
   const [names, setNames] = useState<string[]>(() => seats.map(() => ""))
   const [errors, setErrors] = useState<(string | null)[]>(() => seats.map(() => null))
   const [travelling, setTravelling] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  /** Id returned by POST /api/v1/bookings once the booking is saved. */
+  const [bookingId, setBookingId] = useState<string | null>(null)
 
   function updateName(index: number, value: string) {
     setNames((current) => current.map((name, i) => (i === index ? value : name)))
@@ -81,7 +104,8 @@ export default function BookingForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (submitting) return
+    // One booking per form; a saved booking is not resubmitted.
+    if (submitting || bookingId !== null) return
 
     const found = names.map(validateName)
     setErrors(found)
@@ -108,14 +132,29 @@ export default function BookingForm({
 
     setSubmitting(true)
     try {
-      // TODO(booking API): POST /api/v1/bookings with `payload`, then hand off
-      // to SSLCommerz (SCR-007). Not wired yet by request.
-      console.info("[booking] ready to submit", { payload, seats })
-      toast.success("Passenger details look good", {
-        description: `${quantity} ${quantity === 1 ? "ticket" : "tickets"} · ${formatBdt(
-          fareMinor * quantity
-        )}. Payment is coming in the next step.`,
+      // Saves the booking as PENDING_PAYMENT (unpaid), then moves to the
+      // payment review page (SCR-007) with the returned booking id.
+      const response = await fetch("/api/v1/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload),
       })
+      const body: unknown = await response.json().catch(() => null)
+      const savedId = (body as CreateBookingResponse | null)?.bookingId
+
+      if (!response.ok || typeof savedId !== "string") {
+        setFormError(messageForFailure(response.status, body as ApiErrorEnvelope | null))
+        return
+      }
+
+      setBookingId(savedId)
+      toast.success("Booking saved", {
+        description: "Review your booking and pay to confirm your tickets.",
+      })
+      // SCR-007: review the saved booking and pay.
+      router.push(`/payment/${savedId}`)
+    } catch {
+      setFormError("Could not reach the server. Check your connection and retry.")
     } finally {
       setSubmitting(false)
     }
@@ -269,7 +308,7 @@ export default function BookingForm({
           <Button
             type="submit"
             size="lg"
-            disabled={submitting}
+            disabled={submitting || bookingId !== null}
             className="mt-2 h-11 w-full gap-2 font-semibold"
           >
             {submitting ? (
@@ -277,8 +316,13 @@ export default function BookingForm({
             ) : (
               <CreditCard aria-hidden className="size-4" />
             )}
-            Continue to payment
+            {bookingId !== null ? "Booking saved" : "Continue to payment"}
           </Button>
+          {bookingId !== null ? (
+            <p className="text-xs font-medium text-foreground">
+              Booking ID: <span className="font-mono">{bookingId}</span> · Status: unpaid
+            </p>
+          ) : null}
           <p className="text-xs text-muted-foreground">
             Seats are confirmed only after payment succeeds. Availability can change until then.
           </p>
