@@ -13,10 +13,10 @@ paymentRouter.get("/init", (req, res) => {
         total_amount: 100,
         currency: 'BDT',
         tran_id: 'REF123', // use unique tran_id for each api call
-        success_url: 'http://localhost:3030/success',
-        fail_url: 'http://localhost:3030/fail',
-        cancel_url: 'http://localhost:3030/cancel',
-        ipn_url: 'http://localhost:3030/ipn',
+        success_url: 'http://localhost:3000/payment/success',
+        fail_url: 'http://localhost:3000/payment/failure',
+        cancel_url: 'http://localhost:3000/payment/cancel',
+        ipn_url: 'http://localhost:3000/ipn',
         shipping_method: 'Courier',
         product_name: 'Computer.',
         product_category: 'Electronic',
@@ -42,14 +42,22 @@ paymentRouter.get("/init", (req, res) => {
 
     const sslcz = new SSLCommerzPayment(process.env.SSLCOMMERCE_STORE_ID, process.env.SSLCOMMERCE_STORE_PASS, process.env.SSLCOMMERCE_STORE_IS_LIVE === "true")
 
-    sslcz.init(data).then(apiResponse => {
+    sslcz.init(data).then((apiResponse: { GatewayPageURL?: string; failedreason?: string }) => {
         // Redirect the user to payment gateway
-        let GatewayPageURL = apiResponse.GatewayPageURL
+        const GatewayPageURL = apiResponse.GatewayPageURL
+        if (!GatewayPageURL) {
+            console.error('SSLCommerz init failed: ', apiResponse.failedreason)
+            res.status(502).send({ success: false, url: null })
+            return
+        }
         res.send({
-            success: false,
+            success: true,
             url: GatewayPageURL
         })
         console.log('Redirecting to: ', GatewayPageURL)
+    }).catch((err: unknown) => {
+        console.error('SSLCommerz init error: ', err)
+        res.status(502).send({ success: false, url: null })
     });
 
 })
