@@ -218,7 +218,20 @@ export async function getBooking(
     return { ok: true, data: { booking: toDetail(booking) } };
 }
 
+/**
+ * List bookings (openapi listBookings). A Passenger always gets only their
+ * own bookings (scoped by the session user id); Operator/Admin are unscoped.
+ * Newest first.
+ */
+export async function listBookings(actor: AuthUser): Promise<ServiceResult<BookingDetail[]>> {
+    const filter = actor.role === "PASSENGER" ? { userId: actor.userId } : {};
+    const bookings = await bookingCollection.find(filter).sort({ createdAt: -1 }).toArray();
+
+    return { ok: true, data: bookings.map(toDetail) };
+}
+
 export default {
     createBooking,
     getBooking,
+    listBookings,
 };

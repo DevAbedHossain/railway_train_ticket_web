@@ -22,6 +22,26 @@ export type BookingDetail = {
   updatedAt: string
 }
 
+/** The signed-in user's bookings (null = unauthenticated or API unreachable). */
+export async function fetchMyBookings(): Promise<BookingDetail[] | null> {
+  const cookieHeader = (await cookies()).toString()
+  if (cookieHeader === "") return null
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/v1/bookings`, {
+      cache: "no-store",
+      headers: { Accept: "application/json", cookie: cookieHeader },
+    })
+    if (!response.ok) return null
+
+    const payload: unknown = await response.json().catch(() => null)
+    const data = (payload as { data?: unknown } | null)?.data
+    return Array.isArray(data) ? (data as BookingDetail[]) : null
+  } catch {
+    return null
+  }
+}
+
 /** One booking by id (null = not found, not the caller's, or API unreachable). */
 export async function fetchBookingById(bookingId: string): Promise<BookingDetail | null> {
   const cookieHeader = (await cookies()).toString()

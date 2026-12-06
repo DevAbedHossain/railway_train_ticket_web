@@ -73,7 +73,20 @@ const getBooking = async (req: Request, res: Response) => {
     res.send(result.data.booking);
 };
 
+/** GET /api/v1/bookings — own bookings for a Passenger (openapi listBookings). */
+const listBookings = async (req: Request, res: Response) => {
+    const result = await bookingService.listBookings(authUserOf(res));
+
+    if (!result.ok) {
+        sendError(res, result);
+        return;
+    }
+
+    res.send({ data: result.data });
+};
+
 export default {
     createBooking,
     getBooking,
+    listBookings,
 };

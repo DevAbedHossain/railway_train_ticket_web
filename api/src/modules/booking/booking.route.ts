@@ -10,6 +10,10 @@ const passengerOnly = requireRole("PASSENGER");
 
 bookingRouter.post("/", passengerOnly, bookingController.createBooking);
 
+// listBookings: Passenger → own bookings only (scoped in the service);
+// Operator/Admin see all.
+bookingRouter.get("/", requireRole("PASSENGER", "OPERATOR", "ADMIN"), bookingController.listBookings);
+
 // getBooking: Passenger → own booking only (404 otherwise, enforced in the
 // service); Operator/Admin may read any booking.
 bookingRouter.get(
