@@ -4,12 +4,19 @@ import SSLCommerzPayment from "sslcommerz-lts";
 import 'dotenv/config';
 import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
+import { client } from "../../config/db.ts";
 import { bookingCollection } from "../booking/booking.model.ts";
 import { trainCollection } from "../train/train.model.ts";
 
 export const paymentRouter = Router();
 
 paymentRouter.get("/", paymentController.getAllPayments)
+
+const getSSLCz = () => {
+    const sslcz = new SSLCommerzPayment(process.env.SSLCOMMERCE_STORE_ID, process.env.SSLCOMMERCE_STORE_PASS, process.env.SSLCOMMERCE_STORE_IS_LIVE === "true");
+
+    return sslcz;
+}
 
 
 paymentRouter.post("/init", async (req, res) => {
@@ -42,14 +49,20 @@ paymentRouter.post("/init", async (req, res) => {
 
     console.log('Payment init: ', { bookingId, quantity: booking.quantity, total_amount, tran_id })
 
+    // Store the latest tran_id so the success callback can find this booking.
+    await bookingCollection.updateOne(
+        { _id: booking._id, status: "PENDING_PAYMENT" },
+        { $set: { providerTransactionId: tran_id, updatedAt: new Date() } }
+    )
+
     const data = {
         total_amount,
         currency: 'BDT',
         tran_id,
-        success_url: 'http://localhost:3000/payment/success',
-        fail_url: 'http://localhost:3000/payment/failure',
-        cancel_url: 'http://localhost:3000/payment/cancel',
-        ipn_url: 'http://localhost:3000/ipn',
+        success_url: `${process.env.SERVER_URL}/api/v1/payments/success`,
+        fail_url: `${process.env.SERVER_URL}/api/v1/payments/failure`,
+        cancel_url: `${process.env.SERVER_URL}/api/v1/payments/cancel`,
+        ipn_url: `${process.env.SERVER_URL}/api/v1/payments/ipn`,
         shipping_method: 'Courier',
         product_name: 'Computer.',
         product_category: 'Electronic',
@@ -73,9 +86,9 @@ paymentRouter.post("/init", async (req, res) => {
         ship_country: 'Bangladesh',
     };
 
-    const sslcz = new SSLCommerzPayment(process.env.SSLCOMMERCE_STORE_ID, process.env.SSLCOMMERCE_STORE_PASS, process.env.SSLCOMMERCE_STORE_IS_LIVE === "true")
 
-    sslcz.init(data).then((apiResponse: { GatewayPageURL?: string; failedreason?: string }) => {
+
+    getSSLCz().init(data).then((apiResponse: { GatewayPageURL?: string; failedreason?: string }) => {
         // Redirect the user to payment gateway
         const GatewayPageURL = apiResponse.GatewayPageURL
         if (!GatewayPageURL) {
@@ -93,4 +106,86 @@ paymentRouter.post("/init", async (req, res) => {
         res.status(502).send({ success: false, url: null })
     });
 
+})
+
+
+
+
+paymentRouter.post("/success", async (req, res) => {
+    const failureUrl = `${process.env.CLIENT_URL}/payment/failure`
+    const successUrl = `${process.env.CLIENT_URL}/payment/success`
+
+    try {
+        const { tran_id, val_id } = req.body ?? {};
+        const validationData = {
+            val_id
+        }
+
+        const validationRes = await getSSLCz().validate(validationData);
+        console.log("after validation", validationRes);
+
+        const isValid =
+            (validationRes.status === "VALID" || validationRes.status === "VALIDATED") &&
+            validationRes.tran_id === tran_id
+        if (!isValid) {
+            res.redirect(failureUrl)
+            return
+        }
+
+        const booking = await bookingCollection.findOne({ providerTransactionId: tran_id })
+        if (booking === null) {
+            res.redirect(failureUrl)
+            return
+        }
+        // Already processed (duplicate callback): nothing to change.
+        if (booking.status !== "PENDING_PAYMENT") {
+            res.redirect(successUrl)
+            return
+        }
+
+        const train = await trainCollection.findOne({ _id: booking.trainId })
+        const expectedAmountMinor = train ? train.fare.amountMinor * booking.quantity : -1
+        if (Math.round(Number(validationRes.amount) * 100) !== expectedAmountMinor) {
+            console.error("Paid amount does not match booking total", { tran_id, amount: validationRes.amount })
+            res.redirect(failureUrl)
+            return
+        }
+
+        // Payment status update. confirmedCount only grows inside this
+        // transaction and only while seats remain (TRANSACTION_STRATEGY.md).
+        const now = new Date()
+        const session = client.startSession()
+        try {
+            await session.withTransaction(async () => {
+                const seats = await trainCollection.updateOne(
+                    { _id: booking.trainId, confirmedCount: { $lte: 100 - booking.quantity } },
+                    { $inc: { confirmedCount: booking.quantity }, $set: { updatedAt: now.toISOString() } },
+                    { session }
+                )
+                const hasSeats = seats.modifiedCount === 1
+
+                await bookingCollection.updateOne(
+                    { _id: booking._id, status: "PENDING_PAYMENT" },
+                    {
+                        $set: {
+                            status: hasSeats ? "CONFIRMED" : "PAID_UNCONFIRMED",
+                            totalPaid: { amountMinor: expectedAmountMinor, currency: "BDT" },
+                            paymentSucceededAt: now,
+                            confirmedAt: hasSeats ? now : null,
+                            refundNotice: hasSeats ? null : { code: "REFUND_48H", shownAt: now },
+                            updatedAt: now,
+                        },
+                    },
+                    { session }
+                )
+            })
+        } finally {
+            await session.endSession()
+        }
+
+        res.redirect(successUrl)
+    } catch (err) {
+        console.error("Payment success handling failed: ", err)
+        res.redirect(failureUrl)
+    }
 })

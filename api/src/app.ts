@@ -16,6 +16,8 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 // body parser so the handler reads the raw request body itself.
 app.use("/api/auth", authHandler);
 
+app.use(express.urlencoded({ extended: true }));
+
 app.use(express.json());
 
 app.use("/api/v1", router)
