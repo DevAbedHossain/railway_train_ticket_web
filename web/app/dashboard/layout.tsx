@@ -26,7 +26,7 @@ export default function DashboardLayout({
           <Card size="sm" className="gap-4">
             <CardContent className="p-4">
               <p className="mb-3 px-1 text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-                Staff Menu
+                Menu
               </p>
               <DashboardNav />
             </CardContent>

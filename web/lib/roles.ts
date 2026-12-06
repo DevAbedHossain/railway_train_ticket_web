@@ -5,6 +5,7 @@
  * - PERM-006 view all bookings → OPERATOR, ADMIN
  * - PERM-007 create/update trains → OPERATOR, ADMIN
  * - PERM-009 manage users and roles → ADMIN
+ * - own booking history (UC-010) → PASSENGER (`/dashboard/my-bookings`)
  *
  * `/dashboard` (staff landing shell, SCR-013) is open to any signed-in role;
  * Passengers see it with no staff links (chosen product decision — no
@@ -40,6 +41,7 @@ export const dashboardRouteRoles: Record<string, readonly Role[]> = {
   "/dashboard/trains/[trainId]": ["OPERATOR", "ADMIN"],
   "/dashboard/trains/[trainId]/edit": ["OPERATOR", "ADMIN"],
   "/dashboard/bookings": ["OPERATOR", "ADMIN"],
+  "/dashboard/my-bookings": ["PASSENGER"],
   "/dashboard/users": ["ADMIN"],
 }
 

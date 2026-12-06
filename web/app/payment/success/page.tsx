@@ -25,9 +25,14 @@ export default function PaymentSuccessPage() {
               Thank you. Your payment was received. Your booking details will be sent to your
               account email.
             </p>
-            <Link href="/" className={buttonVariants({ className: "mt-2" })}>
-              Back to home
-            </Link>
+            <div className="mt-2 flex gap-3">
+              <Link href="/dashboard/my-bookings" className={buttonVariants()}>
+                View my bookings
+              </Link>
+              <Link href="/" className={buttonVariants({ variant: "outline" })}>
+                Back to home
+              </Link>
+            </div>
           </CardContent>
         </Card>
       </main>

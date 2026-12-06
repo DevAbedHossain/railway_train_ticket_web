@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowRight, ClipboardList, Info, TrainFront, Users } from "lucide-react"
+import { ArrowRight, ClipboardList, Info, Ticket, TrainFront, Users } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
@@ -29,6 +29,12 @@ const shortcuts = [
     title: "All Bookings",
     description: "Read-only view of every booking in the system.",
     icon: ClipboardList,
+  },
+  {
+    href: "/dashboard/my-bookings",
+    title: "My Bookings",
+    description: "Your ticket bookings and their payment status.",
+    icon: Ticket,
   },
   {
     href: "/dashboard/users",

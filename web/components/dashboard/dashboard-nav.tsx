@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import {
   LayoutDashboard,
   ClipboardList,
+  Ticket,
   TrainFront,
   Users,
 } from "lucide-react"
@@ -25,6 +26,7 @@ const links = [
   { href: "/dashboard", label: "Overview", exact: true, icon: LayoutDashboard },
   { href: "/dashboard/trains", label: "Trains", exact: false, icon: TrainFront },
   { href: "/dashboard/bookings", label: "All Bookings", exact: false, icon: ClipboardList },
+  { href: "/dashboard/my-bookings", label: "My Bookings", exact: false, icon: Ticket },
   { href: "/dashboard/users", label: "Users & Roles", exact: false, icon: Users },
 ] as const
 
