@@ -4,13 +4,13 @@ import Link from "next/link"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { Eye, LoaderCircle, Pencil, Trash2 } from "lucide-react"
+import { Eye, LoaderCircle, Pencil, Ticket, Trash2 } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 /**
- * Row actions for the All Trains list (SCR-014 → SCR-015): view, update,
- * delete.
+ * Row actions for the All Trains list (SCR-014 → SCR-015): view, tickets,
+ * update, delete.
  *
  * Delete is a two-step confirm (no dialog dependency) and calls
  * `DELETE /api/v1/trains/{id}` — an owner-scoped, product-approved endpoint.
@@ -115,6 +115,13 @@ export default function TrainRowActions({
       >
         <Eye aria-hidden className="size-3.5" />
         View
+      </Link>
+      <Link
+        href={`/dashboard/trains/${trainId}/tickets`}
+        className={buttonVariants({ variant: "ghost", size: "sm", className: actionClasses })}
+      >
+        <Ticket aria-hidden className="size-3.5" />
+        Tickets
       </Link>
       <Link
         href={`/dashboard/trains/${trainId}/edit`}

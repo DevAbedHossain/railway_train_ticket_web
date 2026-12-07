@@ -40,6 +40,7 @@ export const dashboardRouteRoles: Record<string, readonly Role[]> = {
   "/dashboard/trains/new": ["OPERATOR", "ADMIN"],
   "/dashboard/trains/[trainId]": ["OPERATOR", "ADMIN"],
   "/dashboard/trains/[trainId]/edit": ["OPERATOR", "ADMIN"],
+  "/dashboard/trains/[trainId]/tickets": ["OPERATOR", "ADMIN"],
   "/dashboard/bookings": ["OPERATOR", "ADMIN"],
   "/dashboard/my-bookings": ["PASSENGER"],
   "/dashboard/users": ["ADMIN"],
