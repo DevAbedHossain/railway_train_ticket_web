@@ -73,9 +73,12 @@ const getBooking = async (req: Request, res: Response) => {
     res.send(result.data.booking);
 };
 
-/** GET /api/v1/bookings — own bookings for a Passenger (openapi listBookings). */
+/**
+ * GET /api/v1/bookings[?trainId=] — own bookings for a Passenger; all (or one
+ * train's) bookings for Operator/Admin (openapi listBookings).
+ */
 const listBookings = async (req: Request, res: Response) => {
-    const result = await bookingService.listBookings(authUserOf(res));
+    const result = await bookingService.listBookings(authUserOf(res), req.query as Record<string, unknown>);
 
     if (!result.ok) {
         sendError(res, result);

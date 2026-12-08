@@ -29,6 +29,7 @@ export type BookingDetail = {
     quantity: number;
     tickets: Ticket[];
     bookingReference: string | null;
+    totalPaid: Booking["totalPaid"];
     createdAt: string;
     updatedAt: string;
 };
@@ -42,6 +43,7 @@ function toDetail(booking: Booking): BookingDetail {
         quantity: booking.quantity,
         tickets: booking.tickets,
         bookingReference: booking.bookingReference,
+        totalPaid: booking.totalPaid ?? null,
         createdAt: booking.createdAt.toISOString(),
         updatedAt: booking.updatedAt.toISOString(),
     };
@@ -221,10 +223,33 @@ export async function getBooking(
 /**
  * List bookings (openapi listBookings). A Passenger always gets only their
  * own bookings (scoped by the session user id); Operator/Admin are unscoped.
- * Newest first.
+ * Optional `trainId` filter (openapi TrainIdFilter). An Operator may filter
+ * only by a train they created (owner scope). Newest first.
  */
-export async function listBookings(actor: AuthUser): Promise<ServiceResult<BookingDetail[]>> {
-    const filter = actor.role === "PASSENGER" ? { userId: actor.userId } : {};
+export async function listBookings(
+    actor: AuthUser,
+    query: Record<string, unknown> = {}
+): Promise<ServiceResult<BookingDetail[]>> {
+    const filter: { userId?: string; trainId?: ObjectId } =
+        actor.role === "PASSENGER" ? { userId: actor.userId } : {};
+
+    if (query.trainId !== undefined) {
+        if (typeof query.trainId !== "string" || !OBJECT_ID_PATTERN.test(query.trainId)) {
+            return validationError("Request validation failed.", [
+                { path: "trainId", code: "INVALID_ID", message: "trainId must be a 24-character hex id." },
+            ]);
+        }
+        filter.trainId = new ObjectId(query.trainId);
+
+        if (actor.role === "OPERATOR") {
+            const train = await trainCollection.findOne({ _id: filter.trainId }, { projection: { createdBy: 1 } });
+            if (train === null) return failure(404, "NOT_FOUND", "Train not found.");
+            if (train.createdBy !== actor.userId) {
+                return failure(403, "FORBIDDEN", "You may only view bookings for trains you created.");
+            }
+        }
+    }
+
     const bookings = await bookingCollection.find(filter).sort({ createdAt: -1 }).toArray();
 
     return { ok: true, data: bookings.map(toDetail) };
