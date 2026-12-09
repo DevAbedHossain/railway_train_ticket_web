@@ -3,6 +3,11 @@ import {
     updateUserRole as updateUserRoleRepo,
     type UserSummary,
 } from "../identity/user.repository.ts";
+import {
+    aggregateBookingStats,
+    aggregateOccupancy,
+    aggregateUsersByRole,
+} from "./admin.repository.ts";
 import { validationError, type ServiceIssue, type ServiceResult } from "../platform/result.ts";
 
 // Shared result shapes live in platform/result.ts (also used by the train module).
@@ -129,4 +134,56 @@ export async function changeUserRole(
     }
 
     return { ok: true, data: { user } };
+}
+
+
+export type DashboardStats = {
+    bookingsByStatus: Record<string, number>;
+    ticketsSold: number;
+    revenue: { amountMinor: number; currency: "BDT" };
+    last7Days: { date: string; count: number }[];
+    topTrains: { trainId: string; name: string; number: string; tickets: number }[];
+    occupancy: { trains: number; capacity: number; confirmed: number; percent: number };
+    usersByRole: Record<string, number>;
+};
+
+function toCountMap(rows: { _id: string | null; count: number }[]): Record<string, number> {
+    return Object.fromEntries(rows.map((row) => [row._id ?? "UNKNOWN", row.count]));
+}
+
+/** Admin dashboard overview summary (read-only; no caching — AD-006). */
+export async function getDashboardStats(): Promise<ServiceResult<DashboardStats>> {
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+    const [bookings, occupancy, usersByRole] = await Promise.all([
+        aggregateBookingStats(since),
+        aggregateOccupancy(),
+        aggregateUsersByRole(),
+    ]);
+
+    const totals = bookings.totals[0] ?? { revenueMinor: 0, ticketsSold: 0 };
+
+    return {
+        ok: true,
+        data: {
+            bookingsByStatus: toCountMap(bookings.byStatus),
+            ticketsSold: totals.ticketsSold,
+            revenue: { amountMinor: totals.revenueMinor, currency: "BDT" },
+            last7Days: bookings.last7Days.map((row) => ({ date: String(row._id), count: row.count })),
+            topTrains: bookings.topTrains.map((row) => ({
+                trainId: String(row._id),
+                name: row.train.name,
+                number: row.train.number,
+                tickets: row.tickets,
+            })),
+            occupancy: {
+                ...occupancy,
+                percent:
+                    occupancy.capacity > 0
+                        ? Math.round((occupancy.confirmed / occupancy.capacity) * 1000) / 10
+                        : 0,
+            },
+            usersByRole: toCountMap(usersByRole),
+        },
+    };
 }

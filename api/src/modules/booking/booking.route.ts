@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireRole } from "../identity/auth.guard.ts";
 import bookingController from "./booking.controller.ts";
 import { bookingCollection } from "./booking.model.ts";
+import { userAc } from "better-auth/plugins/admin/access";
 
 export const bookingRouter = Router();
 
@@ -15,7 +16,7 @@ bookingRouter.post("/", passengerOnly, bookingController.createBooking);
 // Operator/Admin see all.
 bookingRouter.get("/", requireRole("PASSENGER", "OPERATOR", "ADMIN"), bookingController.listBookings);
 
-bookingRouter.get("/agg", async (req, res) => {
+bookingRouter.get("/agg", requireRole("ADMIN"), async (req, res) => {
     // const pipline = [
     //     {
     //         $match: {
@@ -61,6 +62,54 @@ bookingRouter.get("/agg", async (req, res) => {
                 localField: "userObjectId",
                 foreignField: "_id",
                 as: "user"
+            }
+        },
+        {
+            $unwind: "$user"
+        },
+        {
+            $addFields: {
+                trainObjectId: {
+                    $toObjectId: "$trainId"
+                }
+            }
+        },
+        {
+            $lookup: {
+                from: "trains",
+                localField: "trainObjectId",
+                foreignField: "_id",
+                as: "train"
+            }
+        },
+        {
+            $unwind: "$train"
+        },
+        {
+            $project: {
+                _id: 1,
+                userId: 1,
+                trainId: 1,
+                providerTransactionId: 1,
+                status: 1,
+                quantity: 1,
+                tickets: {
+                    passengerName: 1
+                },
+                totalPaid: {
+                    amountMinor: 1,
+                    currency: 1
+                },
+                bookingReference: 1,
+                paymentSucceededAt: 1,
+                confirmedAt: 1,
+                refundNotice: 1,
+                createdAt: 1,
+                updatedAt: 1,
+                user: 1,
+                userName: "$user.name",
+                train: 1,
+                trainName: "$train.name"
             }
         }
     ]

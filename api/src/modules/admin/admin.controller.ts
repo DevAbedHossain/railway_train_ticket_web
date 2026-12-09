@@ -68,7 +68,20 @@ const changeUserRole = async (req: Request, res: Response) => {
     res.send(result.data.user);
 };
 
+/** GET /api/v1/admin/stats — Admin dashboard overview summary. */
+const getStats = async (req: Request, res: Response) => {
+    const result = await adminService.getDashboardStats();
+
+    if (!result.ok) {
+        sendError(res, result);
+        return;
+    }
+
+    res.send({ data: result.data });
+};
+
 export default {
     getUsers,
     changeUserRole,
+    getStats,
 };

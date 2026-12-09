@@ -16,4 +16,7 @@ const adminOnly = requireRole("ADMIN");
 adminRouter.get("/users", adminOnly, adminController.getUsers);
 adminRouter.patch("/users/:userId/role", adminOnly, adminController.changeUserRole);
 
+// Dashboard overview summary. NOTE: not yet in openapi.yaml — needs a doc update.
+adminRouter.get("/stats", adminOnly, adminController.getStats);
+
 export default adminRouter;
