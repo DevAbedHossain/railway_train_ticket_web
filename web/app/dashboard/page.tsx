@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import AdminStats from "@/components/dashboard/admin-stats"
 import { requireDashboardUser } from "@/lib/dashboard-access"
 import { canAccessRoute, roleLabel } from "@/lib/roles"
 
@@ -105,6 +106,9 @@ export default async function DashboardOverviewPage() {
           })}
         </div>
       )}
+
+      {/* Admin-only summary; the API also enforces ADMIN. */}
+      {user.role === "ADMIN" ? <AdminStats /> : null}
     </div>
   )
 }
