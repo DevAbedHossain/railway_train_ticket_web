@@ -5,6 +5,7 @@ import { Bot, LoaderCircle, SendHorizontal, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
+import ChatMarkdown from "@/components/dashboard/chat-markdown"
 
 type ChatMessage = {
   id: string
@@ -43,8 +44,13 @@ export default function ChatPanel() {
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ message: text }),
       })
-      const body: unknown = await response.json().catch(() => null)
-      const reply = (body as { message?: unknown } | null)?.message
+      const body = (await response.json().catch(() => null)) as {
+        message?: unknown
+        error?: { message?: unknown }
+      } | null
+      // Success: { message }. Errors: { message } from the chat route or
+      // { error: { message } } from the auth guard.
+      const reply = response.ok ? body?.message : (body?.error?.message ?? body?.message)
 
       addMessage(
         "assistant",
@@ -88,14 +94,17 @@ export default function ChatPanel() {
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
                   <Icon aria-hidden className="size-4 text-muted-foreground" />
                 </span>
-                <p
+                <div
                   className={cn(
-                    "max-w-[75%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap",
-                    isUser ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
+                    "max-w-[75%] rounded-2xl px-4 py-2.5 text-sm",
+                    isUser
+                      ? "bg-primary whitespace-pre-wrap text-primary-foreground"
+                      : "bg-muted text-foreground"
                   )}
                 >
-                  {message.text}
-                </p>
+                  {/* User text stays as typed; assistant replies are Markdown. */}
+                  {isUser ? message.text : <ChatMarkdown text={message.text} />}
+                </div>
               </div>
             )
           })
