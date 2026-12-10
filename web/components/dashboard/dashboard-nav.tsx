@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   LayoutDashboard,
+  MessageSquare,
   ClipboardList,
   Ticket,
   TrainFront,
@@ -28,6 +29,7 @@ const links = [
   { href: "/dashboard/bookings", label: "All Bookings", exact: false, icon: ClipboardList },
   { href: "/dashboard/my-bookings", label: "My Bookings", exact: false, icon: Ticket },
   { href: "/dashboard/users", label: "Users & Roles", exact: false, icon: Users },
+  { href: "/dashboard/chat", label: "Assistant", exact: false, icon: MessageSquare },
 ] as const
 
 export default function DashboardNav() {
