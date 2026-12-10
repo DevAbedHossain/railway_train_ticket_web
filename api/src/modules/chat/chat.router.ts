@@ -1,7 +1,9 @@
 import { GoogleGenAI } from "@google/genai";
 import { Router } from "express";
 import { getGeminiKey } from "../../config/env.ts";
-import { requireRole } from "../identity/auth.guard.ts";
+import { requireRole, type AuthUser } from "../identity/auth.guard.ts";
+import { buildUserContext } from "./chat.context.ts";
+import { faqSystemInstruction } from "./chat.faq.ts";
 
 export const chatRouter = Router();
 
@@ -17,16 +19,41 @@ chatRouter.post("/", requireRole("PASSENGER", "OPERATOR", "ADMIN"), async (req, 
         return
     }
 
-    try {
-        const interaction = await ai.interactions.create({
-            model: env.gemini_model,
-            input: message
-        })
+    // Role-scoped account data from the session user (set by requireRole).
+    const systemInstruction = `${faqSystemInstruction}\n${await buildUserContext(res.locals.authUser as AuthUser)}`
 
-        res.send({ message: interaction.output_text })
-    } catch (err) {
-        console.error("Chat request failed: ", err)
-        res.status(502).send({ message: "The assistant is unavailable. Please try again." })
+    // Gemini sometimes answers 503 (model overloaded) or 429 (rate limit) for
+    // a short while; retry those a couple of times before giving up.
+    const retryDelaysMs = [2000, 5000]
+
+    for (let attempt = 0; ; attempt++) {
+        try {
+            const interaction = await ai.interactions.create({
+                model: env.gemini_model,
+                system_instruction: systemInstruction,
+                input: message
+            })
+
+            res.send({ message: interaction.output_text })
+            return
+        } catch (err) {
+            const status = (err as { status?: number }).status
+            const isTemporary = status === 503 || status === 429
+
+            if (isTemporary && attempt < retryDelaysMs.length) {
+                console.warn(`Chat: Gemini returned ${status}, retrying (${attempt + 1}/${retryDelaysMs.length})`)
+                await new Promise((resolve) => setTimeout(resolve, retryDelaysMs[attempt]))
+                continue
+            }
+
+            console.error("Chat request failed: ", status ?? err)
+            res.status(isTemporary ? 503 : 502).send({
+                message: isTemporary
+                    ? "The assistant is busy right now. Please try again in a minute."
+                    : "The assistant is unavailable. Please try again."
+            })
+            return
+        }
     }
 })
 
