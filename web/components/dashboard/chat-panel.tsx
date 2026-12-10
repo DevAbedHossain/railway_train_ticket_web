@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react"
-import { Bot, SendHorizontal, UserRound } from "lucide-react"
+import { Bot, LoaderCircle, SendHorizontal, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
@@ -12,26 +12,51 @@ type ChatMessage = {
   text: string
 }
 
-/** Chat UI. Sending only adds the message locally; the API call comes later. */
+/** Chat UI: sends each message to POST /api/v1/chat and shows the reply. */
 export default function ChatPanel() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [input, setInput] = useState("")
+  const [sending, setSending] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
 
   // Keep the newest message in view.
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" })
-  }, [messages])
+  }, [messages, sending])
 
-  function handleSend(event?: FormEvent<HTMLFormElement>) {
+  function addMessage(role: ChatMessage["role"], text: string) {
+    setMessages((current) => [...current, { id: crypto.randomUUID(), role, text }])
+  }
+
+  async function handleSend(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault()
     const text = input.trim()
-    if (text === "") return
+    if (text === "" || sending) return
 
-    setMessages((current) => [...current, { id: crypto.randomUUID(), role: "user", text }])
+    addMessage("user", text)
     setInput("")
+    setSending(true)
 
-    // TODO(chat API): send `text` to the server and append the assistant reply.
+    try {
+      const response = await fetch("/api/v1/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ message: text }),
+      })
+      const body: unknown = await response.json().catch(() => null)
+      const reply = (body as { message?: unknown } | null)?.message
+
+      addMessage(
+        "assistant",
+        typeof reply === "string" && reply !== ""
+          ? reply
+          : "Sorry, I could not get a reply. Please try again."
+      )
+    } catch {
+      addMessage("assistant", "Could not reach the server. Check your connection and retry.")
+    } finally {
+      setSending(false)
+    }
   }
 
   // Enter sends; Shift+Enter adds a new line.
@@ -75,6 +100,14 @@ export default function ChatPanel() {
             )
           })
         )}
+        {sending ? (
+          <div className="flex items-center gap-3 text-sm text-muted-foreground" aria-live="polite">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
+              <LoaderCircle aria-hidden className="size-4 animate-spin" />
+            </span>
+            Thinking…
+          </div>
+        ) : null}
         <div ref={bottomRef} />
       </CardContent>
 
@@ -91,7 +124,7 @@ export default function ChatPanel() {
           placeholder="Ask a question…"
           className="max-h-40 min-h-10 flex-1 resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
         />
-        <Button type="submit" size="icon" disabled={input.trim() === ""} aria-label="Send message">
+        <Button type="submit" size="icon" disabled={sending || input.trim() === ""} aria-label="Send message">
           <SendHorizontal aria-hidden className="size-4" />
         </Button>
       </form>

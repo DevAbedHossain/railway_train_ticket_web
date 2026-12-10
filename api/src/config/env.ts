@@ -1,7 +1,7 @@
 import 'dotenv/config';
 
 const getEnvValue = (key: string) => {
-    const value = process.env[key];
+    const value = process.env[key] ?? "";
     return value;
 }
 
