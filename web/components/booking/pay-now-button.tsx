@@ -25,13 +25,16 @@ export default function PayNowButton({ bookingId }: { bookingId: string }) {
         body: JSON.stringify({ bookingId }),
       })
       const body: unknown = await response.json().catch(() => null)
-      const result = body as { success?: unknown; url?: unknown } | null
+      const result = body as { success?: unknown; url?: unknown; message?: unknown } | null
       const url = result?.url
 
       // Redirect only when the server reports success and returns a URL.
       if (!response.ok || result?.success !== true || typeof url !== "string" || url === "") {
         toast.error("Could not start payment", {
-          description: `Booking ${bookingId} is still unpaid. Please try again.`,
+          description:
+            typeof result?.message === "string"
+              ? result.message
+              : `Booking ${bookingId} is still unpaid. Please try again.`,
         })
         setPaying(false)
         return

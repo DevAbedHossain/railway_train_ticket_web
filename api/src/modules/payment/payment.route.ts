@@ -88,12 +88,21 @@ paymentRouter.post("/init", async (req, res) => {
 
 
 
-    getSSLCz().init(data).then((apiResponse: { GatewayPageURL?: string; failedreason?: string }) => {
+    getSSLCz().init(data).then((apiResponse: { GatewayPageURL?: string; failedreason?: string; message?: string; code?: string }) => {
         // Redirect the user to payment gateway
         const GatewayPageURL = apiResponse.GatewayPageURL
         if (!GatewayPageURL) {
-            console.error('SSLCommerz init failed: ', apiResponse.failedreason)
-            res.status(502).send({ success: false, url: null })
+            // sslcommerz-lts returns network errors (e.g. ETIMEDOUT) as the
+            // response instead of throwing: { message, code } vs { failedreason }.
+            const reason = apiResponse.failedreason ?? apiResponse.message
+            console.error('SSLCommerz init failed: ', reason)
+            res.status(502).send({
+                success: false,
+                url: null,
+                message: apiResponse.code
+                    ? "The payment gateway is not reachable right now. Please try again later."
+                    : "The payment gateway rejected the request. Please try again."
+            })
             return
         }
         res.send({
