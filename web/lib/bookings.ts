@@ -28,6 +28,11 @@ export async function fetchMyBookings(): Promise<BookingDetail[] | null> {
   return fetchBookings("")
 }
 
+/** Every booking, for Operator/Admin (null = denied or API unreachable). */
+export async function fetchAllBookings(): Promise<BookingDetail[] | null> {
+  return fetchBookings("")
+}
+
 /** Bookings on one train, for Operator/Admin (null = denied or API unreachable). */
 export async function fetchTrainBookings(trainId: string): Promise<BookingDetail[] | null> {
   return fetchBookings(`?trainId=${encodeURIComponent(trainId)}`)
