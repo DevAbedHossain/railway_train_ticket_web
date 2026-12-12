@@ -74,8 +74,9 @@ const getBooking = async (req: Request, res: Response) => {
 };
 
 /**
- * GET /api/v1/bookings[?trainId=] — own bookings for a Passenger; all (or one
- * train's) bookings for Operator/Admin (openapi listBookings).
+ * GET /api/v1/bookings[?trainId=&page=&pageSize=] — own bookings for a
+ * Passenger; all (or one train's) bookings for Operator/Admin (openapi
+ * listBookings). Responds with the PaginatedBookingResponse envelope.
  */
 const listBookings = async (req: Request, res: Response) => {
     const result = await bookingService.listBookings(authUserOf(res), req.query as Record<string, unknown>);
@@ -85,7 +86,7 @@ const listBookings = async (req: Request, res: Response) => {
         return;
     }
 
-    res.send({ data: result.data });
+    res.send(result.data);
 };
 
 export default {

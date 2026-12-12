@@ -220,16 +220,71 @@ export async function getBooking(
     return { ok: true, data: { booking: toDetail(booking) } };
 }
 
+/** API_DESIGN.md 5.5 offset pagination defaults/limits. */
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 100;
+
+/** openapi Pagination schema. */
+export type Pagination = {
+    page: number;
+    pageSize: number;
+    totalItems: number;
+    totalPages: number;
+    hasNext: boolean;
+};
+
+export type BookingPage = {
+    data: BookingDetail[];
+    pagination: Pagination;
+};
+
+/**
+ * Parses one positive-integer query param. Absent → fallback; anything that is
+ * not a plain integer string within [1, max] is an issue (no silent clamping).
+ */
+function parsePositiveInt(
+    raw: unknown,
+    path: string,
+    fallback: number,
+    max: number,
+    issues: ServiceIssue[]
+): number {
+    if (raw === undefined) return fallback;
+
+    const value = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : NaN;
+    if (!Number.isSafeInteger(value) || value < 1 || value > max) {
+        issues.push({
+            path,
+            code: "INVALID_PAGINATION",
+            message: Number.isFinite(max)
+                ? `${path} must be an integer between 1 and ${max}.`
+                : `${path} must be an integer of at least 1.`,
+        });
+    }
+    return value;
+}
+
 /**
  * List bookings (openapi listBookings). A Passenger always gets only their
  * own bookings (scoped by the session user id); Operator/Admin are unscoped.
  * Optional `trainId` filter (openapi TrainIdFilter). An Operator may filter
  * only by a train they created (owner scope). Newest first.
+ *
+ * Offset-paginated per API_DESIGN.md 5.5: `page` (default 1) and `pageSize`
+ * (default 20, max 100). A page past the end returns empty `data` with the
+ * real totals, so the client can recover.
  */
 export async function listBookings(
     actor: AuthUser,
     query: Record<string, unknown> = {}
-): Promise<ServiceResult<BookingDetail[]>> {
+): Promise<ServiceResult<BookingPage>> {
+    const paginationIssues: ServiceIssue[] = [];
+    const page = parsePositiveInt(query.page, "page", 1, Number.POSITIVE_INFINITY, paginationIssues);
+    const pageSize = parsePositiveInt(query.pageSize, "pageSize", DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, paginationIssues);
+    if (paginationIssues.length > 0) {
+        return validationError("Request validation failed.", paginationIssues);
+    }
+
     const filter: { userId?: string; trainId?: ObjectId } =
         actor.role === "PASSENGER" ? { userId: actor.userId } : {};
 
@@ -250,9 +305,25 @@ export async function listBookings(
         }
     }
 
-    const bookings = await bookingCollection.find(filter).sort({ createdAt: -1 }).toArray();
+    // Count and page fetch run in parallel; `_id` tie-break keeps page order stable.
+    const [totalItems, bookings] = await Promise.all([
+        bookingCollection.countDocuments(filter),
+        bookingCollection
+            .find(filter)
+            .sort({ createdAt: -1, _id: -1 })
+            .skip((page - 1) * pageSize)
+            .limit(pageSize)
+            .toArray(),
+    ]);
+    const totalPages = Math.ceil(totalItems / pageSize);
 
-    return { ok: true, data: bookings.map(toDetail) };
+    return {
+        ok: true,
+        data: {
+            data: bookings.map(toDetail),
+            pagination: { page, pageSize, totalItems, totalPages, hasNext: page < totalPages },
+        },
+    };
 }
 
 export default {
