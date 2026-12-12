@@ -8,12 +8,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { authClient } from "@/lib/auth-client"
+import { publicNavLinks as navLinks } from "@/lib/site-content"
 import { cn } from "@/lib/utils"
-
-const navLinks = [
-  { href: "/", label: "Home" },
-  { href: "/find-trains", label: "Find Trains" },
-] as const
 
 /** Role label shown to the user (server-persisted value only, never chosen here). */
 const roleLabels: Record<string, string> = {
@@ -33,7 +29,7 @@ function navLinkClasses(isActive: boolean) {
     "rounded-lg px-3 py-2 text-sm font-medium transition-colors outline-none",
     "focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset",
     isActive
-      ? "text-foreground font-semibold"
+      ? "font-semibold text-foreground"
       : "text-muted-foreground hover:text-foreground"
   )
 }
@@ -63,7 +59,7 @@ export default function Navbar() {
     router.refresh()
   }
 
-  const roleLabel = user?.role ? roleLabels[user.role] ?? user.role : null
+  const roleLabel = user?.role ? (roleLabels[user.role] ?? user.role) : null
 
   const accountActions = signedIn ? (
     <>
@@ -145,7 +141,7 @@ export default function Navbar() {
             <>
               <Link
                 href="/dashboard"
-                className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60"
+                className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60"
               >
                 <Avatar size="sm">
                   {user?.image ? <AvatarImage src={user.image} alt="" /> : null}
@@ -186,8 +182,14 @@ export default function Navbar() {
       </div>
 
       {menuOpen && (
-        <div id="mobile-menu" className="border-t border-border bg-card lg:hidden">
-          <nav aria-label="Mobile" className="mx-auto max-w-6xl px-5 py-4 sm:px-6">
+        <div
+          id="mobile-menu"
+          className="border-t border-border bg-card lg:hidden"
+        >
+          <nav
+            aria-label="Mobile"
+            className="mx-auto max-w-6xl px-5 py-4 sm:px-6"
+          >
             <ul className="flex flex-col gap-1">
               {navLinks.map((link) => {
                 const isActive = pathname === link.href
@@ -210,7 +212,9 @@ export default function Navbar() {
               {signedIn && user ? (
                 <div className="flex items-center gap-3">
                   <Avatar size="sm">
-                    {user.image ? <AvatarImage src={user.image} alt="" /> : null}
+                    {user.image ? (
+                      <AvatarImage src={user.image} alt="" />
+                    ) : null}
                     <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
                   </Avatar>
                   <span className="flex min-w-0 flex-1 flex-col leading-tight">
@@ -226,7 +230,9 @@ export default function Navbar() {
                 </div>
               ) : null}
 
-              <div className="mt-3 flex items-center gap-3">{accountActions}</div>
+              <div className="mt-3 flex items-center gap-3">
+                {accountActions}
+              </div>
             </div>
           </nav>
         </div>

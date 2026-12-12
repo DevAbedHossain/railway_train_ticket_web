@@ -1,8 +1,17 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { Armchair, ArrowLeft, CalendarDays, Clock, Info, TrainFront, Users } from "lucide-react"
+import {
+  Armchair,
+  ArrowLeft,
+  CalendarDays,
+  Clock,
+  Info,
+  TrainFront,
+  Users,
+} from "lucide-react"
 import Navbar from "@/components/layout/navbar"
+import SiteFooter from "@/components/layout/site-footer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
@@ -85,7 +94,10 @@ export default async function TrainDetailsPage({
   if (!OBJECT_ID.test(trainId)) notFound()
 
   const query = parseSearchQuery(await searchParams)
-  const [train, user] = await Promise.all([fetchTrainById(trainId), getSessionUser()])
+  const [train, user] = await Promise.all([
+    fetchTrainById(trainId),
+    getSessionUser(),
+  ])
   if (train === null) notFound()
 
   const fareMinor = Number(train.fare?.amountMinor ?? 0)
@@ -107,7 +119,11 @@ export default async function TrainDetailsPage({
       <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-6">
         <Link
           href={backHref}
-          className={buttonVariants({ variant: "ghost", size: "sm", className: "-ml-2 gap-2" })}
+          className={buttonVariants({
+            variant: "ghost",
+            size: "sm",
+            className: "-ml-2 gap-2",
+          })}
         >
           <ArrowLeft aria-hidden className="size-4" />
           Back to results
@@ -121,7 +137,9 @@ export default async function TrainDetailsPage({
             <h1 className="font-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
               {train.name}
             </h1>
-            <p className="text-sm text-muted-foreground">Train no. {train.number}</p>
+            <p className="text-sm text-muted-foreground">
+              Train no. {train.number}
+            </p>
           </div>
         </header>
 
@@ -129,7 +147,9 @@ export default async function TrainDetailsPage({
         <Card className="mt-6">
           <CardHeader>
             <CardTitle className="text-base">Journey</CardTitle>
-            <CardDescription>Times are in Bangladesh time (Asia/Dhaka).</CardDescription>
+            <CardDescription>
+              Times are in Bangladesh time (Asia/Dhaka).
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-6">
             <div className="flex items-center gap-4">
@@ -137,7 +157,9 @@ export default async function TrainDetailsPage({
                 <p className="font-heading text-3xl font-extrabold text-foreground">
                   {train.departureTime}
                 </p>
-                <p className="text-sm font-medium text-muted-foreground">{train.origin}</p>
+                <p className="text-sm font-medium text-muted-foreground">
+                  {train.origin}
+                </p>
               </div>
               <div className="flex flex-1 flex-col items-center gap-1 text-xs text-muted-foreground">
                 {duration ? (
@@ -153,10 +175,14 @@ export default async function TrainDetailsPage({
                 <p className="font-heading text-3xl font-extrabold text-foreground">
                   {train.arrivalTime}
                   {overnight ? (
-                    <sup className="ml-0.5 text-xs font-semibold text-muted-foreground">+1</sup>
+                    <sup className="ml-0.5 text-xs font-semibold text-muted-foreground">
+                      +1
+                    </sup>
                   ) : null}
                 </p>
-                <p className="text-sm font-medium text-muted-foreground">{train.destination}</p>
+                <p className="text-sm font-medium text-muted-foreground">
+                  {train.destination}
+                </p>
               </div>
             </div>
 
@@ -166,7 +192,11 @@ export default async function TrainDetailsPage({
               <Detail
                 icon={CalendarDays}
                 label="Travel date"
-                value={query.departureDate ? formatTravelDate(query.departureDate) : "Not selected"}
+                value={
+                  query.departureDate
+                    ? formatTravelDate(query.departureDate)
+                    : "Not selected"
+                }
               />
               <Detail
                 icon={Users}
@@ -179,7 +209,11 @@ export default async function TrainDetailsPage({
                 value={
                   <Badge
                     variant={soldOut ? "destructive" : "outline"}
-                    className={notEnoughSeats ? "border-amber-500 text-amber-600" : undefined}
+                    className={
+                      notEnoughSeats
+                        ? "border-amber-500 text-amber-600"
+                        : undefined
+                    }
                   >
                     {soldOut ? "Sold out" : `${remainingSeats} of ${capacity}`}
                   </Badge>
@@ -205,11 +239,12 @@ export default async function TrainDetailsPage({
           <Info aria-hidden className="size-4" />
           <AlertTitle>Seats are advisory</AlertTitle>
           <AlertDescription>
-            Seat availability can change until payment succeeds. Your seats are only confirmed once
-            payment is complete.
+            Seat availability can change until payment succeeds. Your seats are
+            only confirmed once payment is complete.
           </AlertDescription>
         </Alert>
       </main>
+      <SiteFooter />
     </>
   )
 }

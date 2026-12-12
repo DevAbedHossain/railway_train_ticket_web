@@ -1,9 +1,16 @@
 import type { Metadata } from "next"
 import Navbar from "@/components/layout/navbar"
+import SiteFooter from "@/components/layout/site-footer"
 import TrainSearchForm from "@/components/home/train-search-form"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import TrainResultCard, { type TrainResult } from "@/components/search/train-result-card"
-import { parseSearchQuery, trainDetailsHref, type RawSearchParams } from "@/lib/search-query"
+import TrainResultCard, {
+  type TrainResult,
+} from "@/components/search/train-result-card"
+import {
+  parseSearchQuery,
+  trainDetailsHref,
+  type RawSearchParams,
+} from "@/lib/search-query"
 import { fetchTrains, trainIdOf } from "@/lib/trains"
 
 export const metadata: Metadata = {
@@ -56,7 +63,10 @@ export default async function FindTrainsPage({
               departureTime: train.departureTime,
               arrivalTime: train.arrivalTime,
               fareMinor: Number(train.fare?.amountMinor ?? 0),
-              remainingSeats: Math.max(0, capacity - (train.confirmedCount ?? 0)),
+              remainingSeats: Math.max(
+                0,
+                capacity - (train.confirmedCount ?? 0)
+              ),
             },
           ]
         })
@@ -73,7 +83,8 @@ export default async function FindTrainsPage({
             <Alert variant="destructive">
               <AlertTitle>Could not load trains</AlertTitle>
               <AlertDescription>
-                The train service did not respond. Refresh the page to try again.
+                The train service did not respond. Refresh the page to try
+                again.
               </AlertDescription>
             </Alert>
           ) : (
@@ -85,9 +96,23 @@ export default async function FindTrainsPage({
               {origin || destination ? (
                 <>
                   {" "}
-                  {origin ? <>from <span className="font-semibold text-foreground">{origin}</span></> : null}
+                  {origin ? (
+                    <>
+                      from{" "}
+                      <span className="font-semibold text-foreground">
+                        {origin}
+                      </span>
+                    </>
+                  ) : null}
                   {origin && destination ? " " : null}
-                  {destination ? <>to <span className="font-semibold text-foreground">{destination}</span></> : null}
+                  {destination ? (
+                    <>
+                      to{" "}
+                      <span className="font-semibold text-foreground">
+                        {destination}
+                      </span>
+                    </>
+                  ) : null}
                 </>
               ) : null}
             </p>
@@ -107,18 +132,21 @@ export default async function FindTrainsPage({
                 ))}
               </ul>
               <p className="mt-4 text-xs text-muted-foreground">
-                Remaining seats are advisory — seats are only confirmed after payment succeeds.
+                Remaining seats are advisory — seats are only confirmed after
+                payment succeeds.
               </p>
             </>
           ) : null}
 
           {results && results.length === 0 ? (
             <p className="mt-4 rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-              No trains run on this route. Try a different origin or destination.
+              No trains run on this route. Try a different origin or
+              destination.
             </p>
           ) : null}
         </section>
       </main>
+      <SiteFooter />
     </>
   )
 }
