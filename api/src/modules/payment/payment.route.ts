@@ -7,10 +7,12 @@ import { ObjectId } from "mongodb";
 import { client } from "../../config/db.ts";
 import { bookingCollection } from "../booking/booking.model.ts";
 import { trainCollection } from "../train/train.model.ts";
+import { requireRole, type AuthUser } from "../identity/auth.guard.ts";
 
 export const paymentRouter = Router();
 
-paymentRouter.get("/", paymentController.getAllPayments)
+// Payment records are visible to Admin only.
+paymentRouter.get("/", requireRole("ADMIN"), paymentController.getAllPayments)
 
 const getSSLCz = () => {
     const sslcz = new SSLCommerzPayment(process.env.SSLCOMMERCE_STORE_ID, process.env.SSLCOMMERCE_STORE_PASS, process.env.SSLCOMMERCE_STORE_IS_LIVE === "true");
@@ -19,7 +21,8 @@ const getSSLCz = () => {
 }
 
 
-paymentRouter.post("/init", async (req, res) => {
+// Any signed-in user may start a payment, but only for a booking they own.
+paymentRouter.post("/init", requireRole("PASSENGER", "OPERATOR", "ADMIN"), async (req, res) => {
     // Only the booking id comes from the client; the amount is calculated
     // from the stored booking and the train fare.
     const { bookingId } = req.body ?? {}
@@ -28,7 +31,10 @@ paymentRouter.post("/init", async (req, res) => {
         return
     }
 
-    const booking = await bookingCollection.findOne({ _id: new ObjectId(bookingId) })
+    // Owner comes from the session, never the request; another user's
+    // booking returns the same 404 so its existence is not exposed.
+    const { userId } = res.locals.authUser as AuthUser
+    const booking = await bookingCollection.findOne({ _id: new ObjectId(bookingId), userId })
     if (booking === null || booking.status !== "PENDING_PAYMENT") {
         res.status(404).send({ success: false, url: null, message: "Unpaid booking not found." })
         return
