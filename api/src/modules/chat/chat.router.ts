@@ -11,11 +11,14 @@ const env = getGeminiKey();
 
 const ai = new GoogleGenAI({ apiKey: env.gemini_api_key });
 
+/** Upper bound on one chat message, to bound model cost per request. */
+const MAX_MESSAGE_LENGTH = 2000;
+
 // POST /api/v1/chat — body: { message }. Signed-in users only.
 chatRouter.post("/", requireRole("PASSENGER", "OPERATOR", "ADMIN"), async (req, res) => {
     const message = typeof req.body?.message === "string" ? req.body.message.trim() : ""
-    if (message === "") {
-        res.status(400).send({ message: "message is required." })
+    if (message === "" || message.length > MAX_MESSAGE_LENGTH) {
+        res.status(400).send({ message: `message is required (at most ${MAX_MESSAGE_LENGTH} characters).` })
         return
     }
 
@@ -57,7 +60,8 @@ chatRouter.post("/", requireRole("PASSENGER", "OPERATOR", "ADMIN"), async (req, 
     }
 })
 
-chatRouter.get("/general", async (req, res) => {
+// Demo endpoints: Admin only, so anonymous callers cannot spend the API quota.
+chatRouter.get("/general", requireRole("ADMIN"), async (req, res) => {
 
     const interaction = await ai.interactions.create({
         model: env.gemini_model,
@@ -69,7 +73,7 @@ chatRouter.get("/general", async (req, res) => {
     res.send({ message: interaction.output_text })
 })
 
-chatRouter.get("/stream", async (req, res) => {
+chatRouter.get("/stream", requireRole("ADMIN"), async (req, res) => {
     res.setHeader("Content-Type", "text/plain");
 
     const stream = await ai.interactions.create({

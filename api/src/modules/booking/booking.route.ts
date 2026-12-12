@@ -1,8 +1,6 @@
 import { Router } from "express";
 import { requireRole } from "../identity/auth.guard.ts";
 import bookingController from "./booking.controller.ts";
-import { bookingCollection } from "./booking.model.ts";
-import { userAc } from "better-auth/plugins/admin/access";
 
 export const bookingRouter = Router();
 

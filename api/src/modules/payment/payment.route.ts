@@ -7,6 +7,7 @@ import { ObjectId } from "mongodb";
 import { client } from "../../config/db.ts";
 import { bookingCollection } from "../booking/booking.model.ts";
 import { trainCollection } from "../train/train.model.ts";
+import { paymentsCollection } from "./payment.model.ts";
 import { requireRole, type AuthUser } from "../identity/auth.guard.ts";
 
 export const paymentRouter = Router();
@@ -33,7 +34,7 @@ paymentRouter.post("/init", requireRole("PASSENGER", "OPERATOR", "ADMIN"), async
 
     // Owner comes from the session, never the request; another user's
     // booking returns the same 404 so its existence is not exposed.
-    const { userId } = res.locals.authUser as AuthUser
+    const { userId, name, email } = res.locals.authUser as AuthUser
     const booking = await bookingCollection.findOne({ _id: new ObjectId(bookingId), userId })
     if (booking === null || booking.status !== "PENDING_PAYMENT") {
         res.status(404).send({ success: false, url: null, message: "Unpaid booking not found." })
@@ -69,12 +70,14 @@ paymentRouter.post("/init", requireRole("PASSENGER", "OPERATOR", "ADMIN"), async
         fail_url: `${process.env.SERVER_URL}/api/v1/payments/failure`,
         cancel_url: `${process.env.SERVER_URL}/api/v1/payments/cancel`,
         ipn_url: `${process.env.SERVER_URL}/api/v1/payments/ipn`,
-        shipping_method: 'Courier',
-        product_name: 'Computer.',
-        product_category: 'Electronic',
-        product_profile: 'general',
-        cus_name: 'Customer Name',
-        cus_email: 'customer@example.com',
+        shipping_method: 'NO',
+        product_name: `Train ticket x${booking.quantity}`,
+        product_category: 'Travel',
+        product_profile: 'non-physical-goods',
+        // Customer identity comes from the session; address fields are
+        // gateway-required placeholders (the app collects no address).
+        cus_name: name || 'Passenger',
+        cus_email: email || 'no-reply@example.com',
         cus_add1: 'Dhaka',
         cus_add2: 'Dhaka',
         cus_city: 'Dhaka',
@@ -82,19 +85,11 @@ paymentRouter.post("/init", requireRole("PASSENGER", "OPERATOR", "ADMIN"), async
         cus_postcode: '1000',
         cus_country: 'Bangladesh',
         cus_phone: '01711111111',
-        cus_fax: '01711111111',
-        ship_name: 'Customer Name',
-        ship_add1: 'Dhaka',
-        ship_add2: 'Dhaka',
-        ship_city: 'Dhaka',
-        ship_state: 'Dhaka',
-        ship_postcode: 1000,
-        ship_country: 'Bangladesh',
     };
 
 
 
-    getSSLCz().init(data).then((apiResponse: { GatewayPageURL?: string; failedreason?: string; message?: string; code?: string }) => {
+    getSSLCz().init(data).then((apiResponse) => {
         // Redirect the user to payment gateway
         const GatewayPageURL = apiResponse.GatewayPageURL
         if (!GatewayPageURL) {
@@ -126,34 +121,52 @@ paymentRouter.post("/init", requireRole("PASSENGER", "OPERATOR", "ADMIN"), async
 
 
 
+/** Thrown inside the transaction to abort it as a logged no-op. */
+class PaymentNoOp extends Error {}
+
+/**
+ * SSLCommerz success callback (browser POST). Only a provider-validated
+ * success changes state (TRANSACTION_STRATEGY.md section 5.2):
+ *
+ * 1. Validate `val_id` with SSLCommerz and match `tran_id` + amount.
+ * 2. In ONE transaction: insert the payment record, re-check the booking is
+ *    still PENDING_PAYMENT, run the capacity-guarded increment
+ *    (`confirmedCount + quantity <= capacity`), and set CONFIRMED or
+ *    PAID_UNCONFIRMED. Any no-op condition aborts, rolling back every write,
+ *    so duplicate/concurrent callbacks never double-count seats.
+ */
 paymentRouter.post("/success", async (req, res) => {
     const failureUrl = `${process.env.CLIENT_URL}/payment/failure`
     const successUrl = `${process.env.CLIENT_URL}/payment/success`
 
     try {
         const { tran_id, val_id } = req.body ?? {};
-        const validationData = {
-            val_id
+        if (typeof tran_id !== "string" || typeof val_id !== "string" || val_id === "") {
+            console.warn("Payment success NO_OP: missing tran_id/val_id")
+            res.redirect(failureUrl)
+            return
         }
 
-        const validationRes = await getSSLCz().validate(validationData);
-        console.log("after validation", validationRes);
+        const validationRes = await getSSLCz().validate({ val_id });
 
         const isValid =
             (validationRes.status === "VALID" || validationRes.status === "VALIDATED") &&
             validationRes.tran_id === tran_id
         if (!isValid) {
+            console.warn("Payment success NO_OP: validation failed", { tran_id, status: validationRes.status })
             res.redirect(failureUrl)
             return
         }
 
         const booking = await bookingCollection.findOne({ providerTransactionId: tran_id })
         if (booking === null) {
+            console.warn("Payment success NO_OP: unknown tran_id", { tran_id })
             res.redirect(failureUrl)
             return
         }
         // Already processed (duplicate callback): nothing to change.
         if (booking.status !== "PENDING_PAYMENT") {
+            console.info("Payment success NO_OP: duplicate callback", { tran_id })
             res.redirect(successUrl)
             return
         }
@@ -166,25 +179,47 @@ paymentRouter.post("/success", async (req, res) => {
             return
         }
 
-        // Payment status update. confirmedCount only grows inside this
-        // transaction and only while seats remain (TRANSACTION_STRATEGY.md).
         const now = new Date()
+        const totalPaid = { amountMinor: expectedAmountMinor, currency: "BDT" as const }
         const session = client.startSession()
         try {
             await session.withTransaction(async () => {
+                // Payment record (idempotency lock once the unique index on
+                // payments.providerTransactionId exists).
+                await paymentsCollection.insertOne(
+                    {
+                        _id: new ObjectId(),
+                        bookingId: booking._id,
+                        provider: "SSLCOMMERZ",
+                        providerTransactionId: tran_id,
+                        providerValidationId: val_id,
+                        status: "SUCCEEDED",
+                        amount: totalPaid,
+                        receivedAt: now,
+                        createdAt: now,
+                        updatedAt: now,
+                    },
+                    { session }
+                )
+
+                // Capacity guard is part of the update filter, using the
+                // train's own capacity — never a preceding read.
                 const seats = await trainCollection.updateOne(
-                    { _id: booking.trainId, confirmedCount: { $lte: 100 - booking.quantity } },
+                    {
+                        _id: booking.trainId,
+                        $expr: { $lte: [{ $add: ["$confirmedCount", booking.quantity] }, "$capacity"] },
+                    },
                     { $inc: { confirmedCount: booking.quantity }, $set: { updatedAt: now.toISOString() } },
                     { session }
                 )
                 const hasSeats = seats.modifiedCount === 1
 
-                await bookingCollection.updateOne(
-                    { _id: booking._id, status: "PENDING_PAYMENT" },
+                const updated = await bookingCollection.updateOne(
+                    { _id: booking._id, status: "PENDING_PAYMENT", providerTransactionId: tran_id },
                     {
                         $set: {
                             status: hasSeats ? "CONFIRMED" : "PAID_UNCONFIRMED",
-                            totalPaid: { amountMinor: expectedAmountMinor, currency: "BDT" },
+                            totalPaid,
                             paymentSucceededAt: now,
                             confirmedAt: hasSeats ? now : null,
                             refundNotice: hasSeats ? null : { code: "REFUND_48H", shownAt: now },
@@ -193,7 +228,13 @@ paymentRouter.post("/success", async (req, res) => {
                     },
                     { session }
                 )
+                // Booking no longer pending (a concurrent callback won):
+                // abort so the payment insert and seat increment roll back.
+                if (updated.modifiedCount !== 1) throw new PaymentNoOp()
             })
+        } catch (err) {
+            if (!(err instanceof PaymentNoOp)) throw err
+            console.info("Payment success NO_OP: booking already finalised", { tran_id })
         } finally {
             await session.endSession()
         }
@@ -203,4 +244,23 @@ paymentRouter.post("/success", async (req, res) => {
         console.error("Payment success handling failed: ", err)
         res.redirect(failureUrl)
     }
+})
+
+// Non-success outcomes never change state; they are logged as NO_OP and the
+// browser is sent to the matching page.
+paymentRouter.post("/failure", (req, res) => {
+    console.info("Payment failure NO_OP", { tran_id: req.body?.tran_id })
+    res.redirect(`${process.env.CLIENT_URL}/payment/failure`)
+})
+
+paymentRouter.post("/cancel", (req, res) => {
+    console.info("Payment cancel NO_OP", { tran_id: req.body?.tran_id })
+    res.redirect(`${process.env.CLIENT_URL}/payment/cancel`)
+})
+
+// IPN is acknowledged but not acted on yet: only the validated browser
+// success callback above confirms bookings.
+paymentRouter.post("/ipn", (req, res) => {
+    console.info("Payment IPN NO_OP", { tran_id: req.body?.tran_id, status: req.body?.status })
+    res.status(200).send({ received: true })
 })

@@ -33,7 +33,8 @@ export interface Train extends TrainCreator {
     arrivalTime: string;
     timezone: "Asia/Dhaka";
     fare: Money;
-    capacity: 100;
+    /** New trains are created at 100 (AC-UC-011-01); existing data may differ. */
+    capacity: number;
     confirmedCount: number;
     createdAt: string;
     updatedAt: string;

@@ -78,7 +78,7 @@ export type TrainDetail = {
     departureTime: string;
     arrivalTime: string;
     fare: Money;
-    capacity: 100;
+    capacity: number;
     remainingSeats: number;
     createdAt: string;
     updatedAt: string;
@@ -381,7 +381,12 @@ export async function deleteTrain(
         );
     }
 
-    await trainCollection.deleteOne({ _id: id });
+    // Guard in the filter: a payment confirming between the read and the
+    // delete makes this match nothing instead of orphaning a confirmed booking.
+    const deleted = await trainCollection.deleteOne({ _id: id, confirmedCount: 0 });
+    if (deleted.deletedCount !== 1) {
+        return failure(409, "TRAIN_HAS_CONFIRMED_TICKETS", "Train cannot be deleted: confirmed ticket(s) exist.");
+    }
 
     return { ok: true, data: { trainId: String(id) } };
 }

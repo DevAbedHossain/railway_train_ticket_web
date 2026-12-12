@@ -7,10 +7,8 @@ import { Button } from "@/components/ui/button"
 
 /**
  * SCR-007 — Pay Now. POSTs `{ bookingId }` to /api/v1/payments/init and
- * sends the browser to the SSLCommerz gateway URL it returns.
- *
- * NOTE: the server only logs `bookingId` for now (amount/tran_id are still
- * hard-coded there).
+ * sends the browser to the SSLCommerz gateway URL it returns. The server
+ * computes the amount from the stored booking and issues the `tran_id`.
  */
 export default function PayNowButton({ bookingId }: { bookingId: string }) {
   const [paying, setPaying] = useState(false)
